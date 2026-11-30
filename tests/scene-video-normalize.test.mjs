@@ -59,3 +59,36 @@ test('PQ-tagged 10-bit HEVC converts to 8-bit H.264 with SDR metadata', {skip:!h
   }finally{rmSync(dir,{recursive:true,force:true});}
 });
 
+
+test('large HEVC records use fast 720px and 15fps profile without shortening audio or video', {skip:!hasAvc||!hasHevc},async()=>{
+  const dir=mkdtempSync(join(tmpdir(),'sitenav-video-fast-test-'));
+  try{
+    const input=join(dir,'input.mp4'),output=join(dir,'converted.mp4');
+    ffmpeg(['-f','lavfi','-i','testsrc2=size=1280x720:rate=30:duration=2',
+      '-f','lavfi','-i','sine=frequency=440:duration=2','-c:v','libx265','-preset','ultrafast','-threads','1',
+      '-x265-params','pools=1:frame-threads=1:log-level=error','-tag:v','hvc1',
+      '-pix_fmt','yuv420p','-c:a','aac','-movflags','+faststart','-y',input]);
+    writeFileSync(output,await normalizeVideo(readFileSync(input)));
+    const m=JSON.parse(execFileSync('ffprobe',['-v','error','-show_entries','stream=codec_name,width,height,avg_frame_rate,duration:format=duration','-of','json',output],{timeout:5000}));
+    const v=m.streams.find(s=>s.codec_name==='h264'),a=m.streams.find(s=>s.codec_name==='aac');
+    assert.ok(v && a);
+    assert.equal(v.width,720);assert.equal(v.height,404);assert.equal(v.avg_frame_rate,'15/1');
+    assert.ok(Math.abs(Number(v.duration)-2)<0.1);
+    assert.ok(Math.abs(Number(a.duration)-2)<0.1);
+    assert.ok(Math.abs(Number(m.format.duration)-2)<0.15);
+  }finally{rmSync(dir,{recursive:true,force:true});}
+});
+test('already compatible AVC video is copied without resolution loss when audio alone needs conversion',{skip:!hasAvc},async()=>{
+  const dir=mkdtempSync(join(tmpdir(),'sitenav-video-copy-test-'));
+  try{
+    const input=join(dir,'input.mp4'),output=join(dir,'converted.mp4');
+    ffmpeg(['-f','lavfi','-i','testsrc2=size=960x540:rate=25:duration=1',
+      '-f','lavfi','-i','sine=frequency=440:duration=1','-c:v','libx264','-preset','ultrafast','-threads','1',
+      '-pix_fmt','yuv420p','-c:a','alac','-movflags','+faststart','-y',input]);
+    writeFileSync(output,await normalizeVideo(readFileSync(input)));
+    const videoHash=file=>ffmpeg(['-i',file,'-map','0:v:0','-c:v','copy','-f','md5','-']).toString();
+    assert.equal(videoHash(input),videoHash(output),'H.264 packet bytes must remain unchanged');
+    assert.ok(metadata(output).streams.some(s=>s.codec_name==='aac'));
+  }finally{rmSync(dir,{recursive:true,force:true});}
+});
+

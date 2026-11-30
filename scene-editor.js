@@ -1409,7 +1409,7 @@ async function onPhotoInput(event) {
       let response;
       if(isVideo) {
         if(file.size>20_000_000)throw new Error('MP4 exceeds 20 MB');
-        status.textContent='Uploading and preparing video '+(added+1)+' of '+selectedFiles.length+' for playback…';
+        status.textContent='Uploading and preparing video '+(added+1)+' of '+selectedFiles.length+' for playback. Please keep this page open…';
         const query=new URLSearchParams({sceneId,objectId:id});
         response=await fetch('/api/sites/'+encodeURIComponent(SLUG)+'/scene-photos/gallery-video?'+query,{
           method:'POST',credentials:'same-origin',headers:{'Content-Type':'video/mp4'},body:file
