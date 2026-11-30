@@ -3,7 +3,7 @@
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 6;
 
-export function createPhotoZoom(image, { label = 'Photo', inspection = false } = {}) {
+export function createPhotoZoom(image, { label = 'Photo' } = {}) {
   if (!image || image.tagName !== 'IMG') throw new TypeError('An image is required');
 
   const viewport = document.createElement('div');
@@ -46,9 +46,6 @@ export function createPhotoZoom(image, { label = 'Photo', inspection = false } =
   let fullLoader = null;
   let loadingTimer = null;
   let destroyed = false;
-  let detailUI = null;
-  let inspector = null;
-  let quality = 'empty';
   const LOADING_DELAY_MS = 180;
 
   function cancelLoadingTimer() {
@@ -92,39 +89,19 @@ export function createPhotoZoom(image, { label = 'Photo', inspection = false } =
     }
   }
 
-  function setQuality(next) {
-    quality = next;
-    viewport.dataset.photoQuality = next;
-    if (!detailUI) return;
-    const {line,action} = detailUI;
-    line.textContent = next === 'full'
-      ? image.naturalWidth+' × '+image.naturalHeight+' px · Full detail'
-      : next === 'preview' ? 'Preview · loading full detail…'
-      : next === 'preview-error' ? 'Preview only · full detail unavailable'
-      : next === 'loading' ? 'Loading full detail…'
-      : next === 'error' ? 'Full detail unavailable' : '';
-    if(action) action.disabled = !requestedUrl;
-    detailUI.row.hidden = !requestedUrl;
-  }
-
   function onImageLoad() {
     if (destroyed) return;
-    viewport.classList.toggle('sn-photo-portrait',image.naturalHeight>image.naturalWidth);
     paint();
     if (!requestedUrl || ![requestedUrl,previewUrl].includes(image.getAttribute('src'))) return;
     cancelLoadingTimer();
     setPhotoState('ready');
-    if (image.getAttribute('src') === requestedUrl) setQuality('full');
-    else if (quality !== 'preview-error') setQuality('preview');
   }
 
   function onImageError() {
     if (destroyed || !requestedUrl) return;
     if (previewUrl && image.getAttribute('src') === previewUrl) {
       // A missing thumbnail must not prevent the full photo loading.
-      cancelFullLoader();
       previewUrl = null;
-      setQuality('loading');
       image.src = requestedUrl;
       setPhotoState('pending');
       scheduleLoadingState(requestedUrl);
@@ -133,7 +110,6 @@ export function createPhotoZoom(image, { label = 'Photo', inspection = false } =
     if (image.getAttribute('src') !== requestedUrl) return;
     cancelLoadingTimer();
     setPhotoState('error');
-    setQuality('error');
   }
 
   function setSource(url, thumbnailUrl = null) {
@@ -147,13 +123,11 @@ export function createPhotoZoom(image, { label = 'Photo', inspection = false } =
       if (image.complete && image.naturalWidth > 0) onImageLoad();
       return;
     }
-    closeInspector();
     cancelFullLoader();
     requestedUrl = url;
     previewUrl = nextPreview;
     cancelLoadingTimer();
     setPhotoState('pending');
-    setQuality(previewUrl ? 'preview' : 'loading');
     image.src = previewUrl || url;
     if (previewUrl) {
       // Display the small preview while decoding the inspection-sized image.
@@ -165,15 +139,10 @@ export function createPhotoZoom(image, { label = 'Photo', inspection = false } =
         if (destroyed || requestedUrl !== url || fullLoader !== loader) return;
         fullLoader = null;
         previewUrl = null;
-        setQuality('loading');
         image.src = url;
         if (image.complete && image.naturalWidth > 0) onImageLoad();
       };
-      loader.onerror = () => {
-        if (fullLoader !== loader || destroyed || requestedUrl !== url) return;
-        fullLoader = null;
-        setQuality('preview-error');
-      };
+      loader.onerror = () => { if (fullLoader === loader) fullLoader = null; };
       fullLoader = loader;
       loader.src = url;
     }
@@ -192,8 +161,6 @@ export function createPhotoZoom(image, { label = 'Photo', inspection = false } =
     cancelLoadingTimer();
     image.removeAttribute('src');
     setPhotoState('empty');
-    setQuality('empty');
-    closeInspector();
     paint();
   }
 
@@ -216,17 +183,8 @@ export function createPhotoZoom(image, { label = 'Photo', inspection = false } =
     const b = bounds(zoom);
     x = Math.max(-b.x, Math.min(b.x, x));
     y = Math.max(-b.y, Math.min(b.y, y));
-    // Resize the actual image box instead of magnifying a small composited layer.
-    const w=viewport.clientWidth, h=viewport.clientHeight;
-    const nw=image.naturalWidth||w, nh=image.naturalHeight||h;
-    if(w && h && nw && nh) {
-      const fit=Math.min(w/nw,h/nh);
-      const width=(nw*fit*zoom)+'px', height=(nh*fit*zoom)+'px';
-      image.style.width=width; image.style.height=height;
-      image.style.setProperty?.('--sn-photo-width',width);
-      image.style.setProperty?.('--sn-photo-height',height);
-    }
-    image.style.transform = 'translate(-50%,-50%) translate('+x+'px,'+y+'px)';
+    // Translate before scaling: x/y remain screen-space pixels.
+    image.style.transform = `translate3d(${x}px,${y}px,0) scale(${zoom})`;
     viewport.classList.toggle('sn-photo-zoomed', zoom > 1.001);
     viewport.dataset.zoom = zoom.toFixed(2);
   }
@@ -240,9 +198,7 @@ export function createPhotoZoom(image, { label = 'Photo', inspection = false } =
   }
 
   function zoomAt(targetZoom, px = 0, py = 0) {
-    const fit=Math.min(viewport.clientWidth/(image.naturalWidth||1),viewport.clientHeight/(image.naturalHeight||1));
-    const max=inspection ? Math.min(20,Math.max(MAX_ZOOM, fit>0?1/fit:MAX_ZOOM)) : MAX_ZOOM;
-    const next = Math.max(MIN_ZOOM, Math.min(max, targetZoom));
+    const next = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, targetZoom));
     if (Math.abs(next - zoom) < 0.00001) return;
     const ratio = next / zoom;
     x = px - (px - x) * ratio;
@@ -324,7 +280,7 @@ export function createPhotoZoom(image, { label = 'Photo', inspection = false } =
       event.preventDefault(); zoomAt(zoom * 1.25);
     } else if (event.key === '-') {
       event.preventDefault(); zoomAt(zoom / 1.25);
-    } else if (event.key === '0' || (event.key === 'Escape' && !inspection)) {
+    } else if (event.key === '0' || event.key === 'Escape') {
       event.preventDefault(); reset();
     } else return;
     event.stopPropagation();
@@ -343,41 +299,8 @@ export function createPhotoZoom(image, { label = 'Photo', inspection = false } =
   const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(paint) : null;
   observer?.observe(viewport);
 
-  function closeInspector() {
-    if (!inspector) return;
-    const current=inspector;
-    inspector=null;
-    current.zoom.destroy();
-    current.image.removeAttribute('src');
-    if(current.dialog.open)current.dialog.close();
-    current.dialog.remove();
-  }
-
-  function openInspector() {
-    if (!requestedUrl || destroyed || inspector || inspection) return;
-    const dialog=document.createElement('dialog');
-    dialog.className='sn-photo-inspection';
-    dialog.setAttribute('aria-label','Full-resolution photo');
-    const header=document.createElement('div'); header.className='sn-photo-inspection-header';
-    const title=document.createElement('strong'); title.textContent='Full-resolution photo';
-    const close=document.createElement('button'); close.type='button'; close.textContent='Close';
-    header.append(title,close);
-    const full=document.createElement('img');
-    full.alt=image.alt||label;full.crossOrigin='anonymous';full.referrerPolicy='no-referrer';
-    const detailed=createPhotoZoom(full,{label,inspection:true});
-    inspector={dialog,zoom:detailed,image:full};
-    dialog.append(header,detailed.container);
-    close.addEventListener('click',closeInspector);
-    dialog.addEventListener('close',()=>{if(inspector?.dialog===dialog)closeInspector();});
-    document.body.appendChild(dialog);
-    dialog.showModal();
-    detailed.setSource(requestedUrl);
-    detailed.viewport.focus();
-  }
-
   function destroy() {
     destroyed = true;
-    closeInspector();
     cancelFullLoader();
     requestedUrl = null;
     previewUrl = null;
@@ -395,27 +318,11 @@ export function createPhotoZoom(image, { label = 'Photo', inspection = false } =
     image.removeEventListener('error', onImageError);
     pointers.clear();
     image.style.transform = '';
-    image.style.width = ''; image.style.height = '';
-    image.style.removeProperty?.('--sn-photo-width');
-    image.style.removeProperty?.('--sn-photo-height');
   }
 
   const container = document.createElement('div');
   container.className = 'sn-photo-zoom-container';
   container.append(viewport);
-  const row=document.createElement('div');row.className='sn-photo-detail-row';
-  const line=document.createElement('span');line.setAttribute('role','status');
-  line.setAttribute('aria-live','polite');
-  row.appendChild(line);
-  let action=null;
-  if(!inspection) {
-    action=document.createElement('button');action.type='button';
-    action.textContent='View full photo';action.addEventListener('click',openInspector);
-    row.appendChild(action);
-  }
-  detailUI={row,line,action};
-  container.appendChild(row);
-  setQuality('empty');
   setPhotoState('empty');
   paint();
   return {

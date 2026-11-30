@@ -550,13 +550,11 @@ textarea.form-input      { resize: vertical; min-height: 68px; }
   border:1px solid rgba(129,152,172,.32);background:#15212b;
   cursor:zoom-in;contain:layout paint;
 }
-.sn-photo-zoom.sn-photo-portrait {height:clamp(220px,42vh,420px)}
 .sn-photo-zoom.sn-photo-zoomed { cursor:grab; }
 .sn-photo-zoom.sn-photo-zoomed:active { cursor:grabbing; }
 .sn-photo-zoom .sn-photo-zoom-image {
-  position:absolute!important;left:50%;top:50%;display:block!important;
-  width:var(--sn-photo-width,100%)!important;height:var(--sn-photo-height,100%)!important;
-  max-width:none!important;max-height:none!important;object-fit:contain!important;
+  display:block!important;width:100%!important;height:100%!important;
+  max-height:none!important;object-fit:contain!important;
   transform-origin:center center;pointer-events:none;
   user-select:none;-webkit-user-drag:none;
 }
@@ -630,16 +628,3 @@ textarea.form-input      { resize: vertical; min-height: 68px; }
   .sn-photo-zoom .sn-photo-zoom-image,.sn-photo-loading-overlay {transition:none;}
   .sn-photo-loading-overlay::before,.sn-photo-loading-halo::before {animation:none!important;}
 }
-
-
-.sn-photo-detail-row {display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;margin:7px 0;color:inherit;font-size:11px;line-height:1.4}
-.sn-photo-detail-row[hidden] {display:none!important}
-.sn-photo-detail-row span {min-width:0;overflow-wrap:anywhere}
-.sn-photo-detail-row button,.sn-photo-inspection-header button {font:inherit;font-size:12px;font-weight:600;cursor:pointer;flex:none;padding:8px 10px;border:1px solid #8298ac;border-radius:7px;background:transparent;color:inherit}
-.sn-photo-detail-row button:focus-visible,.sn-photo-inspection-header button:focus-visible {outline:2px solid #38bdf8;outline-offset:2px}
-.sn-photo-inspection {box-sizing:border-box;position:fixed;inset:0;margin:auto;width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;padding:12px;border:0;background:#101820;color:#f4fbff;overflow:hidden}
-.sn-photo-inspection[open] {display:flex;flex-direction:column;gap:10px}
-.sn-photo-inspection::backdrop {background:#000b}
-.sn-photo-inspection-header {display:flex;justify-content:space-between;align-items:center;flex:none}
-.sn-photo-inspection .sn-photo-zoom-container {display:flex;flex-direction:column;flex:1;min-height:0}
-.sn-photo-inspection .sn-photo-zoom,.sn-photo-inspection .sn-photo-zoom.sn-photo-portrait {flex:1;min-height:0;height:auto;box-sizing:border-box}

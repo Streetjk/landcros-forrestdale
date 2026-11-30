@@ -59,13 +59,12 @@ test('wheel zoom stays inside photo, anchors to the cursor and clamps to maximum
   assert.equal(result.prevented,true);
   assert.equal(result.stopped,true);
   assert.ok(zoomer.zoom > 1);
-  assert.ok(parseFloat(image.style.width)>300);
+  assert.ok(image.style.transform.includes('scale('));
   frame.dispatch('wheel',{deltaY:-90000});
   assert.equal(zoomer.zoom,6);
   zoomer.reset();
   assert.equal(zoomer.zoom,1);
-  assert.equal(image.style.transform,'translate(-50%,-50%) translate(0px,0px)');
-  assert.equal(image.style.width,'300px');
+  assert.equal(image.style.transform,'translate3d(0px,0px,0) scale(1)');
 });
 
 test('single finger pans only after zoom, two fingers pinch in/out', () => {
