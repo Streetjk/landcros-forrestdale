@@ -16,11 +16,17 @@ if (typeof window === 'undefined') {
   self.addEventListener('fetch', e => {
     // Skip opaque no-cors cache-only requests (would cause errors)
     if (e.request.cache === 'only-if-cached' && e.request.mode !== 'same-origin') return;
+    // Never reconstruct cross-origin or media/range responses. Fetch exposes
+    // only CORS-safelisted headers to this worker; recreating a signed video
+    // response can discard Content-Range and break native media decoding.
+    if (new URL(e.request.url).origin !== self.location.origin ||
+        e.request.headers.has('Range') ||
+        e.request.destination === 'video' || e.request.destination === 'audio') return;
 
     e.respondWith(
       fetch(e.request).then(r => {
         // Pass through opaque / error responses unchanged
-        if (!r || r.status === 0 || r.type === 'opaque') return r;
+        if (!r || r.status === 0 || r.status === 206 || r.type === 'opaque') return r;
 
         // If the server already sends COOP, pass through untouched — wrapping the
         // response can prevent the browser from honouring the server's own headers.
@@ -43,11 +49,15 @@ if (typeof window === 'undefined') {
   // ── Page context — register the service worker then reload once ───────────
   (() => {
     if (!('serviceWorker' in navigator)) return;
-    if (window.crossOriginIsolated) return; // already isolated — nothing to do
+    const alreadyIsolated = window.crossOriginIsolated;
+    // An isolated page may still be controlled by an older worker. Register
+    // the versioned script again so existing visitors receive media fixes.
+    if (alreadyIsolated && !navigator.serviceWorker.controller) return;
 
     const src = document.currentScript?.src ?? './coi-serviceworker.js';
 
-    navigator.serviceWorker.register(src).then(reg => {
+    navigator.serviceWorker.register(src, { updateViaCache: 'none' }).then(reg => {
+      if (alreadyIsolated) return;
       const sw = reg.installing ?? reg.waiting;
       if (sw) {
         // Newly installed — reload when it activates
