@@ -8,7 +8,7 @@ import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer
 import { Sky } from 'three/addons/objects/Sky.js';
 import { initComparison, updateComparison, comparisonNeedsRender } from './splat-compare.js';
 import { createSceneLabelPin, createSceneGroundFrame, SCENE_PIN_FLOAT_HEIGHT, SCENE_PIN_GROUND_Y, preloadSceneLabelPhotos, preloadSceneLabelThumbnails, scenePhotoItems, markerScaleForZoom } from './scene-label-pin.js?v=media-20261130';
-import { renderScenePhotoGallery, hideScenePhotoGallery } from './scene-photo-gallery-view.js?v=preview-only-20261130';
+import { renderScenePhotoGallery, hideScenePhotoGallery } from './scene-photo-gallery-view.js?v=sharp-zoom-20261130';
 import { createMobileDetailSheet, trackMapTaps } from './mobile-detail-sheet.js?v=media-20261130';
 import { loadSharedSceneBundle, sceneBundleApiUrl } from './scene-bundle-loader.js';
 import { findLabelAtTap, isTouchMapDevice } from './map-touch-input.js';

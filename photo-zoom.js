@@ -95,21 +95,30 @@ export function createPhotoZoom(image, { label = 'Photo' } = {}) {
     if (!requestedUrl || ![requestedUrl,previewUrl].includes(image.getAttribute('src'))) return;
     cancelLoadingTimer();
     setPhotoState('ready');
+    viewport.dataset.photoQuality = image.getAttribute('src')===requestedUrl ? 'full' : 'preview';
+  }
+
+  function requireFullDetail() {
+    if (!requestedUrl || !previewUrl) return;
+    cancelFullLoader();
+    previewUrl = null;
+    viewport.dataset.photoQuality = 'loading-full';
+    setPhotoState('pending');
+    image.src = requestedUrl;
+    if(image.complete && image.naturalWidth > 0) onImageLoad();
+    else scheduleLoadingState(requestedUrl);
   }
 
   function onImageError() {
     if (destroyed || !requestedUrl) return;
     if (previewUrl && image.getAttribute('src') === previewUrl) {
-      // A missing thumbnail must never prevent the original image loading.
-      previewUrl = null;
-      image.src = requestedUrl;
-      setPhotoState('pending');
-      scheduleLoadingState(requestedUrl);
+      requireFullDetail();
       return;
     }
     if (image.getAttribute('src') !== requestedUrl) return;
     cancelLoadingTimer();
     setPhotoState('error');
+    viewport.dataset.photoQuality = 'error';
   }
 
   function setSource(url, thumbnailUrl = null) {
@@ -125,7 +134,8 @@ export function createPhotoZoom(image, { label = 'Photo' } = {}) {
     }
     cancelFullLoader();
     requestedUrl = url;
-    previewUrl = nextPreview;
+    previewUrl = zoom > 1.001 ? null : nextPreview;
+    viewport.dataset.photoQuality = previewUrl ? 'loading-preview' : 'loading-full';
     cancelLoadingTimer();
     setPhotoState('pending');
     image.src = previewUrl || url;
@@ -140,10 +150,14 @@ export function createPhotoZoom(image, { label = 'Photo' } = {}) {
         if (destroyed || requestedUrl !== url || fullLoader !== loader) return;
         fullLoader = null;
         previewUrl = null;
+        viewport.dataset.photoQuality = 'loading-full';
         image.src = url;
         if (image.complete && image.naturalWidth > 0) onImageLoad();
       };
-      loader.onerror = () => { if (fullLoader === loader) fullLoader = null; };
+      loader.onerror = () => {
+        if (destroyed || requestedUrl !== url || fullLoader !== loader) return;
+        requireFullDetail();
+      };
       fullLoader = loader;
       loader.src = url;
     }
@@ -161,6 +175,7 @@ export function createPhotoZoom(image, { label = 'Photo' } = {}) {
     previewUrl = null;
     cancelLoadingTimer();
     image.removeAttribute('src');
+    viewport.dataset.photoQuality = 'empty';
     setPhotoState('empty');
     paint();
   }
@@ -184,8 +199,19 @@ export function createPhotoZoom(image, { label = 'Photo' } = {}) {
     const b = bounds(zoom);
     x = Math.max(-b.x, Math.min(b.x, x));
     y = Math.max(-b.y, Math.min(b.y, y));
-    // Translate before scaling: x/y remain screen-space pixels.
-    image.style.transform = `translate3d(${x}px,${y}px,0) scale(${zoom})`;
+    // Set the real image box dimensions at each magnification. A scaled
+    // small composited layer may interpolate already-downsampled pixels.
+    const w=viewport.clientWidth, h=viewport.clientHeight;
+    const nw=image.naturalWidth||w, nh=image.naturalHeight||h;
+    if(w && h && nw && nh) {
+      const fit=Math.min(w/nw,h/nh);
+      const width=(nw*fit*zoom)+'px',height=(nh*fit*zoom)+'px';
+      image.style.width=width;
+      image.style.height=height;
+      image.style.setProperty?.('--sn-photo-width',width);
+      image.style.setProperty?.('--sn-photo-height',height);
+    }
+    image.style.transform='translate(-50%,-50%) translate('+x+'px,'+y+'px)';
     viewport.classList.toggle('sn-photo-zoomed', zoom > 1.001);
     viewport.dataset.zoom = zoom.toFixed(2);
   }
@@ -205,6 +231,7 @@ export function createPhotoZoom(image, { label = 'Photo' } = {}) {
     x = px - (px - x) * ratio;
     y = py - (py - y) * ratio;
     zoom = next;
+    if(zoom > 1.001) requireFullDetail();
     paint();
   }
 
@@ -319,6 +346,9 @@ export function createPhotoZoom(image, { label = 'Photo' } = {}) {
     image.removeEventListener('error', onImageError);
     pointers.clear();
     image.style.transform = '';
+    image.style.width = '';image.style.height = '';
+    image.style.removeProperty?.('--sn-photo-width');
+    image.style.removeProperty?.('--sn-photo-height');
   }
 
   const container = document.createElement('div');
