@@ -68,7 +68,7 @@ const sleep = ms => new Promise(resolve=>setTimeout(resolve,ms));
 test('no plus, minus, or 1:1 controls appear, but gestures are retained', () => {
   const image = new Element('img');
   const z = createPhotoZoom(image);
-  assert.equal(z.container.children.length, 1);
+  assert.equal(z.container.children.length, 2);
   assert.equal(z.viewport.children.length, 2, 'image plus loading overlay only');
   assert.equal(z.viewport.children.some(node=>node.tagName==='BUTTON'),false);
   z.viewport.dispatch('wheel',{deltaY:-350});

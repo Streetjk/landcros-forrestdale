@@ -17,7 +17,7 @@ import { loadPublicRuntimeConfig, loadPublicTransport, backendRedirectForScopedR
 import { getBasePublicVisitPointId } from './visit-analytics.js';
 import { createPointListItem } from './point-list-item.js';
 import { createSceneLabelPin, createSceneGroundFrame, SCENE_PIN_FLOAT_HEIGHT, SCENE_PIN_GROUND_Y, preloadSceneLabelPhotos, preloadSceneLabelThumbnails, scenePhotoItems, markerScaleForZoom } from './scene-label-pin.js?v=media-20261130';
-import { renderScenePhotoGallery, hideScenePhotoGallery } from './scene-photo-gallery-view.js?v=media-20261130';
+import { renderScenePhotoGallery, hideScenePhotoGallery } from './scene-photo-gallery-view.js?v=photo-detail-20261130';
 import { createMobileDetailSheet, trackMapTaps } from './mobile-detail-sheet.js?v=media-20261130';
 import { mobileCameraFraming } from './mobile-camera-framing.js?v=mobile-ppe-frame-20261111f';
 import { loadSharedSceneBundle, loadSharedSceneBundleWithEarlyResult } from './scene-bundle-loader.js?v=earlyphoto-20261022a';

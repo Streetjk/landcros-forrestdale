@@ -1,6 +1,6 @@
 import { scenePhotoItems } from './scene-label-pin.js?v=media-20261130';
 import { createSceneVideoPlayer } from './scene-video-player.js';
-import { createPhotoZoom } from './photo-zoom.js?v=photoload-20261022a';
+import { createPhotoZoom } from './photo-zoom.js?v=photo-detail-20261130';
 
 // Shared responsive photo gallery for public/admin scene pin details.
 // DOM API only (no HTML interpolation); all images use anonymous CORS because
