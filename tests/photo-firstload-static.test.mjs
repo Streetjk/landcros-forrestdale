@@ -22,3 +22,17 @@ test('photo loader remains restricted to authorised photoUrls, not a new static 
   assert.match(manifest,/'scene-photo-gallery-view\.js'/);
   assert.match(manifest,/'photo-zoom\.js'/);
 });
+
+
+test('every local static media-gallery import is included in the public build manifest', () => {
+  const visited = new Set();
+  const walk = file => {
+    if (visited.has(file)) return;
+    visited.add(file);
+    assert.ok(manifest.includes("'"+file+"'"), file+' must be published');
+    const src=read(file);
+    for(const match of src.matchAll(/(?:from\s*|import\s*\(\s*|import\s*)['"]\.\/([^'"?#]+)(?:[?#][^'"]*)?['"]/g)) walk(match[1]);
+  };
+  walk('scene-photo-gallery-view.js');
+  assert.ok(visited.has('scene-video-player.js'));
+});

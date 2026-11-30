@@ -11,13 +11,13 @@ const {
 const { projectLegacySharePinData } = require('../data-projections.js');
 
 test('public static allowlist serves required UI/data and denies raw/private repository paths', () => {
-  for (const path of ['/', '/viewer3d.html', '/viewer3d', '/viewer3d.js', '/style.css', '/data/config.json', '/data/buildings.geojson', '/assets/site-lite.splat', '/logo.png']) {
+  for (const path of ['/', '/viewer3d.html', '/viewer3d', '/viewer3d.js', '/scene-video-player.js', '/style.css', '/data/config.json', '/data/buildings.geojson', '/assets/site-lite.splat', '/logo.png']) {
     assert.ok(classifyPublicStaticPath(path), `expected public: ${path}`);
   }
   for (const path of [
     '/data/contacts.json', '/data/changelog.json', '/data/shared-links.json', '/data/points.json',
     '/sites/landcros/data/contacts.json', '/sites/greenfields/data/contacts.json',
-    '/server.js', '/supabase-db.js', '/auth-db.js', '/package.json', '/render.yaml',
+    '/server.js', '/scene-video-normalize.js', '/scene-video-validation.js', '/supabase-db.js', '/auth-db.js', '/package.json', '/render.yaml',
     '/.env', '/.env.example', '/.git/config', '/AGENTS.md', '/README.md',
     '/assets/satellite-labelled.psd', '/assets/dirtwithrocks-ogl.zip', '/assets/.backup.json', '/assets/.private/contacts.json', '/assets/contacts.json',
   ]) assert.equal(classifyPublicStaticPath(path), null, `expected denied: ${path}`);
