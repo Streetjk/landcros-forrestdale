@@ -23,7 +23,7 @@ function fakeBrowser({webp=true,large=false,tooLargeAt4k=false,pixels=12_000_000
           smoothing:this.context.imageSmoothingQuality});
         const mime=type==='image/webp' && !webp?'image/png':type;
         const size=large || (tooLargeAt4k && this.width>3456)
-          ? 8_000_000 : this.width>1600 ? 1_600_000 : 360_000;
+          ? 8_000_000 : this.width>2048 ? 1_600_000 : 820_000;
         callback({type:mime,size});
       },
     };
@@ -36,19 +36,19 @@ function fakeBrowser({webp=true,large=false,tooLargeAt4k=false,pixels=12_000_000
 
 const sample={type:'image/jpeg',size:8_000_000};
 
-test('client preserves over four times as many photo pixels with a sharp 1600px preview',async()=>{
+test('client preserves over four times as many photo pixels with a sharp 2048px preview',async()=>{
   const mock=fakeBrowser();
   try {
     const output=await optimiseScenePhoto(sample);
     assert.equal(output.dataUrl,'data:image/webp;base64,YWJj');
     assert.equal(output.thumbnailDataUrl,'data:image/webp;base64,YWJj');
     assert.equal(output.fullBytes,1_600_000);
-    assert.equal(output.thumbnailBytes,360_000);
+    assert.equal(output.thumbnailBytes,820_000);
     assert.deepEqual(mock.calls.slice(0,2).map(c=>[c.width,c.height,c.quality]),
-      [[4000,3000,0.94],[1600,1200,0.96]]);
+      [[4000,3000,0.94],[2048,1536,0.98]]);
     assert.ok(mock.calls.every(call=>call.smoothing==='high'));
     assert.ok(4000*3000/(1920*1440)>4);
-    assert.equal(1600*1200/(800*600),4);
+    assert.ok(2048*1536/(800*600)>6);
     assert.ok(output.fullBytes<PHOTO_FULL_TARGET_BYTES);
     assert.ok(output.thumbnailBytes<PHOTO_THUMB_TARGET_BYTES);
     assert.equal(mock.closed,true);

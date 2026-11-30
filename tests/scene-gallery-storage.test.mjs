@@ -26,7 +26,7 @@ test('private legacy Storage bucket upgrades image cap and keeps MIME restrictio
   });
   assert.equal(BUCKET_FILE_SIZE_LIMIT,5_000_000);
   assert.ok(MAX_PHOTO_BYTES>=4_500_000);
-  assert.ok(MAX_THUMB_BYTES>=600_000);
+  assert.ok(MAX_THUMB_BYTES===900_000);
   assert.equal(bucketUpgradeOptions({public:false,file_size_limit:10_000_000,
     allowed_mime_types:['image/jpeg','image/webp']}),null);
   assert.throws(()=>bucketUpgradeOptions({public:true}),/must be private/);
@@ -180,11 +180,11 @@ test('max six including legacy, reject attempts to remove other paths',async()=>
 });
 
 
-test('high-quality preview accepts 600 KB without relaxing full photo validation',()=>{
-  const bytes=Buffer.alloc(600_000);
+test('high-quality preview accepts 900 KB without relaxing full photo validation',()=>{
+  const bytes=Buffer.alloc(900_000);
   bytes.write('RIFF',0);bytes.writeUInt32LE(bytes.length-8,4);
   bytes.write('WEBP',8);bytes.write('VP8 ',12);
-  assert.equal(decodePhotoDataUrl('data:image/webp;base64,'+bytes.toString('base64'),{maxBytes:MAX_THUMB_BYTES}).bytes.length,600_000);
+  assert.equal(decodePhotoDataUrl('data:image/webp;base64,'+bytes.toString('base64'),{maxBytes:MAX_THUMB_BYTES}).bytes.length,900_000);
   const tooLarge=Buffer.alloc(MAX_THUMB_BYTES+1);
   tooLarge.write('RIFF',0);tooLarge.writeUInt32LE(tooLarge.length-8,4);
   tooLarge.write('WEBP',8);tooLarge.write('VP8 ',12);

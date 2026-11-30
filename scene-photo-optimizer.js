@@ -4,7 +4,7 @@
 export const PHOTO_MAX_SOURCE_BYTES = 15_000_000;
 export const PHOTO_MAX_PIXELS = 45_000_000;
 export const PHOTO_FULL_TARGET_BYTES = 4_500_000;
-export const PHOTO_THUMB_TARGET_BYTES = 600_000;
+export const PHOTO_THUMB_TARGET_BYTES = 900_000;
 
 function canvasFor(bitmap, maxSide) {
   const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
@@ -78,8 +78,8 @@ export async function optimiseScenePhoto(file) {
     // browsers fall back to JPEG while keeping the same private gallery API.
     // Downsample from the original, not the already-compressed full image.
     // Keep detail at normal desktop and high-DPI mobile preview sizes.
-    const candidate = await encodeWithinLimit(bitmap, [1600, 1280, 1024, 800, 640, 480],
-      [0.96, 0.94, 0.92, 0.90], PHOTO_THUMB_TARGET_BYTES, full.type);
+    const candidate = await encodeWithinLimit(bitmap, [2048, 1920, 1600, 1280, 1024, 800, 640, 480],
+      [0.98, 0.96, 0.94, 0.92, 0.90], PHOTO_THUMB_TARGET_BYTES, full.type);
     // A small source can already be more efficient than a separate preview.
     const thumb = candidate.size < full.size ? candidate : null;
     return {
