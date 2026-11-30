@@ -1,10 +1,10 @@
 // Client-side optimisation keeps original device photos off the network.
-// The inspection image preserves source detail up to 6000px; a separately
-// stored small preview keeps the gallery responsive.
+// The high-detail photo retains >4x the previous 1920px image's pixels for a
+// sufficiently detailed source. Its preview is stored separately in Storage.
 export const PHOTO_MAX_SOURCE_BYTES = 15_000_000;
 export const PHOTO_MAX_PIXELS = 45_000_000;
-export const PHOTO_FULL_TARGET_BYTES = 8_000_000;
-export const PHOTO_THUMB_TARGET_BYTES = 220_000;
+export const PHOTO_FULL_TARGET_BYTES = 4_500_000;
+export const PHOTO_THUMB_TARGET_BYTES = 600_000;
 
 function canvasFor(bitmap, maxSide) {
   const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
@@ -69,20 +69,24 @@ export async function optimiseScenePhoto(file) {
         bitmap.width * bitmap.height > PHOTO_MAX_PIXELS) {
       throw new Error('Image dimensions are too large.');
     }
-    // Preserve the original resolution up to 6000px without enlarging.
-    // Prioritise higher encoding quality before falling back to smaller sizes.
+    // Do not enlarge small originals. A typical 4000x3000 camera photo now
+    // retains 12 MP instead of the previous 2.76 MP (4.34x as many pixels).
     const full = await encodeWithinLimit(bitmap,
-      [6000, 5120, 4608, 4096, 3840, 3456, 3072, 2560, 2048, 1920],
-      [0.98, 0.96, 0.94, 0.92, 0.90], PHOTO_FULL_TARGET_BYTES, 'image/webp');
+      [4096, 3840, 3456, 3072, 2560, 2048, 1920],
+      [0.94, 0.92, 0.90, 0.87], PHOTO_FULL_TARGET_BYTES, 'image/webp');
     // Use the same MIME type/extension for both variants. Unsupported WebP
     // browsers fall back to JPEG while keeping the same private gallery API.
-    const thumb = await encodeWithinLimit(bitmap, [800, 640, 480],
-      [0.86, 0.80, 0.75], PHOTO_THUMB_TARGET_BYTES, full.type);
+    // Downsample from the original, not the already-compressed full image.
+    // Keep detail at normal desktop and high-DPI mobile preview sizes.
+    const candidate = await encodeWithinLimit(bitmap, [1600, 1280, 1024, 800, 640, 480],
+      [0.96, 0.94, 0.92, 0.90], PHOTO_THUMB_TARGET_BYTES, full.type);
+    // A small source can already be more efficient than a separate preview.
+    const thumb = candidate.size < full.size ? candidate : null;
     return {
       dataUrl: await blobAsDataUrl(full),
-      thumbnailDataUrl: await blobAsDataUrl(thumb),
+      thumbnailDataUrl: thumb ? await blobAsDataUrl(thumb) : null,
       fullBytes: full.size,
-      thumbnailBytes: thumb.size,
+      thumbnailBytes: thumb?.size || 0,
     };
   } finally {
     bitmap.close?.();

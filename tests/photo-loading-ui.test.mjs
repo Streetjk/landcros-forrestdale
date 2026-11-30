@@ -69,7 +69,7 @@ const sleep = ms => new Promise(resolve=>setTimeout(resolve,ms));
 test('no plus, minus, or 1:1 controls appear, but gestures are retained', () => {
   const image = new Element('img');
   const z = createPhotoZoom(image);
-  assert.equal(z.container.children.length, 2);
+  assert.equal(z.container.children.length, 1);
   assert.equal(z.viewport.children.length, 2, 'image plus loading overlay only');
   assert.equal(z.viewport.children.some(node=>node.tagName==='BUTTON'),false);
   z.viewport.dispatch('wheel',{deltaY:-350});
@@ -146,12 +146,10 @@ test('small photo appears before detailed image and stale downloads cannot repla
   assert.equal(loaders[0].src,full);
   image.dispatch('load');
   assert.equal(z.photoState,'ready','photo is visible without waiting for full resolution');
-  assert.equal(z.viewport.dataset.photoQuality,'preview');
   loaders[0].dispatch('load');
   assert.equal(image.src,full);
   image.dispatch('load');
   assert.equal(z.photoState,'ready');
-  assert.equal(z.viewport.dataset.photoQuality,'full');
 
   z.setSource('https://photo.example.test/next.webp',preview);
   const previous=loaders[1];

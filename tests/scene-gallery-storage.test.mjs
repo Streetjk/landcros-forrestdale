@@ -21,24 +21,24 @@ test('private legacy Storage bucket upgrades image cap and keeps MIME restrictio
     public:false,file_size_limit:1_000_000,allowed_mime_types:['image/jpeg'],
   });
   assert.deepEqual(options,{
-    public:false,fileSizeLimit:9_000_000,
+    public:false,fileSizeLimit:5_000_000,
     allowedMimeTypes:['image/jpeg','image/webp'],
   });
-  assert.equal(BUCKET_FILE_SIZE_LIMIT,9_000_000);
-  assert.ok(MAX_PHOTO_BYTES>=8_000_000);
-  assert.ok(MAX_THUMB_BYTES>=220_000);
+  assert.equal(BUCKET_FILE_SIZE_LIMIT,5_000_000);
+  assert.ok(MAX_PHOTO_BYTES>=4_500_000);
+  assert.ok(MAX_THUMB_BYTES>=600_000);
   assert.equal(bucketUpgradeOptions({public:false,file_size_limit:10_000_000,
     allowed_mime_types:['image/jpeg','image/webp']}),null);
   assert.throws(()=>bucketUpgradeOptions({public:true}),/must be private/);
 });
 
-test('server accepts a 8 MB high-detail WebP but rejects an oversized upload',()=>{
-  const bytes=Buffer.alloc(8_000_000);
+test('server accepts a 4.5 MB high-detail WebP but rejects an oversized upload',()=>{
+  const bytes=Buffer.alloc(4_500_000);
   bytes.write('RIFF',0);bytes.writeUInt32LE(bytes.length-8,4);
   bytes.write('WEBP',8);bytes.write('VP8 ',12);
   const dataUrl='data:image/webp;base64,'+bytes.toString('base64');
   const decoded=decodePhotoDataUrl(dataUrl);
-  assert.equal(decoded.bytes.length,8_000_000);
+  assert.equal(decoded.bytes.length,4_500_000);
   assert.equal(decoded.contentType,'image/webp');
 
   const oversized=Buffer.alloc(MAX_PHOTO_BYTES+1);
@@ -177,4 +177,16 @@ test('max six including legacy, reject attempts to remove other paths',async()=>
   assert.deepEqual(single.removed,[]);
   assert.equal(MAX_PHOTOS,6);
   assert.deepEqual(validGalleryPaths(single.props,scene,obj),[paths[0]]);
+});
+
+
+test('high-quality preview accepts 600 KB without relaxing full photo validation',()=>{
+  const bytes=Buffer.alloc(600_000);
+  bytes.write('RIFF',0);bytes.writeUInt32LE(bytes.length-8,4);
+  bytes.write('WEBP',8);bytes.write('VP8 ',12);
+  assert.equal(decodePhotoDataUrl('data:image/webp;base64,'+bytes.toString('base64'),{maxBytes:MAX_THUMB_BYTES}).bytes.length,600_000);
+  const tooLarge=Buffer.alloc(MAX_THUMB_BYTES+1);
+  tooLarge.write('RIFF',0);tooLarge.writeUInt32LE(tooLarge.length-8,4);
+  tooLarge.write('WEBP',8);tooLarge.write('VP8 ',12);
+  assert.throws(()=>decodePhotoDataUrl('data:image/webp;base64,'+tooLarge.toString('base64'),{maxBytes:MAX_THUMB_BYTES}),{status:413});
 });
