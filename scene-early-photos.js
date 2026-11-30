@@ -21,7 +21,7 @@
       let thumbCount = 0;
       for (const object of objects) {
         if (object?.kind !== 'label') continue;
-        const first = Array.isArray(object.props?.photoItems) ? object.props.photoItems[0] : null;
+        const first = Array.isArray(object.props?.photoItems) ? object.props.photoItems.find(item=>item.type!=='video' && !item.path?.endsWith('.mp4')) : null;
         const thumb = first?.thumbUrl;
         const full = first?.url || object.props?.photoUrl;
         for (const [candidate,kind] of [[thumb,'thumb'],[full,'full']]) {

@@ -178,7 +178,10 @@ export function createMobileDetailSheet({ onDismiss = () => {}, enabled = () => 
     const candidates = [...detail.querySelectorAll('#detail-scene-photo[src], #detail-photo[src], #detail-photos img[src]')]
       .filter(img => !img.closest('[hidden]') && img.parentElement?.style.display !== 'none');
     const source = candidates[0];
-    const count = detail.querySelectorAll('.scene-gallery-thumb').length || candidates.length;
+    const media=detail.querySelector('.scene-photo-gallery-view:not([hidden])');
+    const count=Number(media?.dataset.mediaCount)||detail.querySelectorAll('.scene-gallery-thumb').length||candidates.length;
+    const videos=Number(media?.dataset.videoCount)||0;
+    const label=videos ? (videos===count ? ' video' : ' media item') : ' photo';
     picture.hidden = !source;
     summary.classList.toggle('has-photo', !!source);
     if (source) {
@@ -186,9 +189,9 @@ export function createMobileDetailSheet({ onDismiss = () => {}, enabled = () => 
       const url = source.getAttribute('src');
       if (image.getAttribute('src') !== url) image.src = url;
       image.alt = source.alt || titleText;
-      photoCount.textContent = count+' photo'+(count === 1 ? '' : 's');
+      photoCount.textContent = count+label+(count === 1 ? '' : 's');
     } else image.removeAttribute('src');
-    footer.textContent = 'View full details' + (count ? ' · '+count+' photo'+(count===1?'':'s') : '') + ' →';
+    footer.textContent = (videos===1 && count===1 ? 'View video' : 'View full details') + (count ? ' · '+count+label+(count===1?'':'s') : '') + ' →';
     expand.textContent = state.stage === 'full' ? '⌄  Summary' : '⌃  Full details';
     expand.setAttribute('aria-expanded',String(state.stage==='full'));
     expand.setAttribute('aria-label',state.stage==='full'?'Collapse to summary':'Expand full location details');
@@ -227,6 +230,7 @@ export function createMobileDetailSheet({ onDismiss = () => {}, enabled = () => 
   function change(event) {
     const previous = state;
     state = nextDetailState(state,event);
+    if(previous.stage==='full' && state.stage!=='full')ui?.detail.querySelectorAll('video').forEach(video=>video.pause());
     apply();
     if (ui && state.stage === 'full' && previous.stage !== 'full') ui.detail.scrollTop = 0;
   }

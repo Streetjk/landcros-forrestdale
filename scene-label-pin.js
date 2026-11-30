@@ -116,6 +116,7 @@ export function scenePhotoItems(props) {
       item && typeof item.path === 'string' && typeof item.url === 'string'
       && item.url.startsWith('https://')).slice(0,6).map(item => ({
         path:item.path,url:item.url,
+        ...(item.type==='video' || item.path.endsWith('.mp4') ? {type:'video'} : {}),
         ...(typeof item.thumbUrl === 'string' && item.thumbUrl.startsWith('https://')
           ? {thumbUrl:item.thumbUrl} : {}),
       }));
@@ -146,7 +147,7 @@ export function preloadSceneLabelPhotos(objects, {
   for (const obj of objects) {
     if (warmed.size >= cap) break;
     if (obj?.kind !== 'label') continue;
-    const first = scenePhotoItems(obj.props)[0];
+    const first = scenePhotoItems(obj.props).find(item=>item.type!=='video');
     const url = first?.url || obj.props?.photoUrl;
     if (typeof url !== 'string' || !url.startsWith('https://') || warmed.has(url)) continue;
 

@@ -16,9 +16,9 @@ import { resolvePublicSiteMetadata, resolveSiteBranding, sanitizePublicLogoUrl }
 import { loadPublicRuntimeConfig, loadPublicTransport, backendRedirectForScopedRoute, shouldProbeStaffSession, backendApiUrl } from './public-transport.js';
 import { getBasePublicVisitPointId } from './visit-analytics.js';
 import { createPointListItem } from './point-list-item.js';
-import { createSceneLabelPin, createSceneGroundFrame, SCENE_PIN_FLOAT_HEIGHT, SCENE_PIN_GROUND_Y, preloadSceneLabelPhotos, preloadSceneLabelThumbnails, scenePhotoItems, markerScaleForZoom } from './scene-label-pin.js?v=photo-perf-20261023a';
-import { renderScenePhotoGallery, hideScenePhotoGallery } from './scene-photo-gallery-view.js?v=photoload-20261022a';
-import { createMobileDetailSheet, trackMapTaps } from './mobile-detail-sheet.js?v=mobile-ppe-frame-20261111h';
+import { createSceneLabelPin, createSceneGroundFrame, SCENE_PIN_FLOAT_HEIGHT, SCENE_PIN_GROUND_Y, preloadSceneLabelPhotos, preloadSceneLabelThumbnails, scenePhotoItems, markerScaleForZoom } from './scene-label-pin.js?v=media-20261130';
+import { renderScenePhotoGallery, hideScenePhotoGallery } from './scene-photo-gallery-view.js?v=media-20261130';
+import { createMobileDetailSheet, trackMapTaps } from './mobile-detail-sheet.js?v=media-20261130';
 import { mobileCameraFraming } from './mobile-camera-framing.js?v=mobile-ppe-frame-20261111f';
 import { loadSharedSceneBundle, loadSharedSceneBundleWithEarlyResult } from './scene-bundle-loader.js?v=earlyphoto-20261022a';
 import { loadSharedScenePinPreview } from './shared-scene-pin-preview.js?v=scene-detail-hydrate-20261015a';
@@ -1896,7 +1896,7 @@ function _warmSceneLabelMedia(objects) {
   const allowedThumbs = new Set();
   for (const obj of objects) {
     if (obj?.kind !== 'label') continue;
-    const first = scenePhotoItems(obj.props)[0];
+    const first = scenePhotoItems(obj.props).find(item=>item.type!=='video');
     if (first?.url) allowedFull.add(first.url);
     if (first?.thumbUrl) allowedThumbs.add(first.thumbUrl);
   }
@@ -2134,9 +2134,15 @@ function _renderSceneLabelBody(obj) {
     frame.appendChild(img);
     notes.insertAdjacentElement('afterend', frame);
   }
-  const photo = frame.firstElementChild;
   const items = scenePhotoItems(obj.props);
-  const url = items[0]?.url || obj.props?.photoUrl;
+  if (items.length > 0) {
+    renderScenePhotoGallery({props:obj.props,title:obj.props?.text,
+      frameId:'detail-scene-photo-wrap',imageId:'detail-scene-photo'});
+    return;
+  }
+  hideScenePhotoGallery('detail-scene-photo-wrap');
+  const photo = frame.querySelector('img[id]');
+  const url = items.find(item=>item.type!=='video')?.url || obj.props?.photoUrl;
   const visible = typeof url === 'string' && url.startsWith('https://');
   frame.hidden = !visible;
   if (visible) {
@@ -2145,10 +2151,6 @@ function _renderSceneLabelBody(obj) {
     photo.src = url;
   } else {
     photo.removeAttribute('src');
-  }
-  if (items.length > 0) {
-    renderScenePhotoGallery({props:obj.props,title:obj.props?.text,
-      frameId:'detail-scene-photo-wrap',imageId:'detail-scene-photo'});
   }
 }
 

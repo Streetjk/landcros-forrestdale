@@ -109,6 +109,6 @@ test('viewer starts Supabase preview before the scene build, reconciles full dat
   assert.match(viewer,/_params\.has\('id'\)/);
   assert.match(viewer,/!_publicMyPinMode/);
   for(const html of ['index.html','viewer3d.html']){
-    assert.match(src(html),/viewer3d\.js\?v=adaptive-dpr-20261023b/);
+    assert.match(src(html),/viewer3d\.js\?v=media-20261130/);
   }
 });

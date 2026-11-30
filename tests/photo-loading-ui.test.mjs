@@ -181,8 +181,9 @@ test('broken thumbnails fall back to their full image', () => {
 test('both viewers call tracked image loading and have reduced-motion styling', () => {
   const gallery=readFileSync(new URL('../scene-photo-gallery-view.js',import.meta.url),'utf8');
   const css=readFileSync(new URL('../style.css',import.meta.url),'utf8');
-  assert.match(gallery,/photoZoom\.setSource\(photos\[0\]\.url, photos\[0\]\.thumbUrl\)/);
-  assert.match(gallery,/photoZoom\.setSource\(photos\[selected\]\.url, photos\[selected\]\.thumbUrl\)/);
+  assert.match(gallery,/displayItem\(photos\[0\]\)/);
+  assert.match(gallery,/displayItem\(photos\[selected\]\)/);
+  assert.match(gallery,/photoZoom\.setSource\(item\.url,item\.thumbUrl\)/);
   assert.match(css,/\.sn-photo-zoom\.sn-photo-loading/);
   assert.match(css,/\.sn-photo-zoom\.sn-photo-error/);
   assert.match(css,/prefers-reduced-motion:reduce/);
