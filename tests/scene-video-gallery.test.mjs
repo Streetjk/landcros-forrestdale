@@ -70,6 +70,7 @@ test('MP4 route authenticates and authorizes before upload and rejects oversized
     _managedGallerySceneOrRespond:async(res,slug,id,sceneId)=>id===obj?scene:(res.send(403),null),
     _json:(res,status,body)=>res.send(status,body),
     scenePhotos:{MAX_VIDEO_BYTES},
+    normalizeVideo:async bytes=>decodeVideo(bytes,{allowOtherCodecs:true}).bytes,
     scenePhotoGallery:{createGalleryPhoto:async(_slug,_scene,_obj,_data,{videoBytes})=>({bytes:decodeVideo(videoBytes).bytes.length})},
     console
   });

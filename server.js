@@ -27,6 +27,7 @@ const sceneDb     = require('./scene-db');
 const scenePhotos = require('./scene-photo-storage');
 const sceneGroups = require('./scene-groups-db');
 const scenePhotoGallery = require('./scene-photo-gallery');
+const {normalizeVideo}=require('./scene-video-normalize');
 const submissionsDb = require('./submissions-db');
 const eventsDb      = require('./events-db');
 const webhooksDb    = require('./webhooks-db');
@@ -621,11 +622,12 @@ const server = http.createServer((req, res) => {
           chunks.push(chunk);
         }
         if(size>limit)return _json(res,413,{error:'MP4 exceeds 20 MB'});
-        const result=await scenePhotoGallery.createGalleryPhoto(slug,sceneId,objectId,null,{videoBytes:Buffer.concat(chunks,size)});
+        const videoBytes=await normalizeVideo(Buffer.concat(chunks,size));
+        const result=await scenePhotoGallery.createGalleryPhoto(slug,sceneId,objectId,null,{videoBytes});
         _json(res,200,result);
       })().catch(e=>{
         if(res.writableEnded)return;
-        const status=[400,404,409,413,422].includes(e.status)?e.status:500;
+        const status=[400,404,409,413,422,429,503].includes(e.status)?e.status:500;
         if(status===500)console.error('[scene-video-gallery]',e.message);
         _json(res,status,{error:status===500?'Video upload failed':e.message});
       });

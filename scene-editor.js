@@ -1405,11 +1405,11 @@ async function onPhotoInput(event) {
     for(const file of selectedFiles){
       if (_objects.get(id)!==entry || _currentSceneId!==sceneId ||
           (entry.obj.sceneId && entry.obj.sceneId!==sceneId)) break;
-      const isVideo=file.type==='video/mp4' || /\\.mp4$/i.test(file.name);
+      const isVideo=file.type==='video/mp4' || /\.mp4$/i.test(file.name);
       let response;
       if(isVideo) {
         if(file.size>20_000_000)throw new Error('MP4 exceeds 20 MB');
-        status.textContent='Uploading video '+(added+1)+' of '+selectedFiles.length+'…';
+        status.textContent='Uploading and preparing video '+(added+1)+' of '+selectedFiles.length+' for playback…';
         const query=new URLSearchParams({sceneId,objectId:id});
         response=await fetch('/api/sites/'+encodeURIComponent(SLUG)+'/scene-photos/gallery-video?'+query,{
           method:'POST',credentials:'same-origin',headers:{'Content-Type':'video/mp4'},body:file

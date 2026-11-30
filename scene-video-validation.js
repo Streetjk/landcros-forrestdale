@@ -21,7 +21,7 @@ function boxes(bytes,start,end) {
   }
   return result;
 }
-function decodeVideo(bytes) {
+function decodeVideo(bytes,{allowOtherCodecs=false}={}) {
   if(!Buffer.isBuffer(bytes) || bytes.length<32)invalid();
   if(bytes.length>MAX_VIDEO_BYTES)throw Object.assign(new Error('MP4 exceeds 20 MB'),{status:413});
   const root=boxes(bytes,0,bytes.length);
@@ -40,11 +40,11 @@ function decodeVideo(bytes) {
     const entries=boxes(bytes,stsd.start+8,stsd.end);
     if(!entries.length || entries.length!==bytes.readUInt32BE(stsd.start+4))invalid();
     if(handler==='vide') {
-      if(!entries.every(e=>['avc1','avc3'].includes(e.type)))invalid('Use an H.264 MP4 video for compatible playback');
+      if(!allowOtherCodecs && !entries.every(e=>['avc1','avc3'].includes(e.type)))invalid('Use an H.264 MP4 video for compatible playback');
       video=true;
-    } else if(!entries.every(e=>e.type==='mp4a'))invalid('Use AAC audio in your MP4 video');
+    } else if(!allowOtherCodecs && !entries.every(e=>e.type==='mp4a'))invalid('Use AAC audio in your MP4 video');
   }
-  if(!video)invalid('MP4 must contain an H.264 video track');
+  if(!video)invalid('MP4 must contain a video track');
   return {bytes,contentType:'video/mp4',extension:'mp4'};
 }
 module.exports={decodeVideo,MAX_VIDEO_BYTES};
