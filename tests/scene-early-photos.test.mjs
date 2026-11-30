@@ -83,7 +83,7 @@ test('an access denial and data-saving mode never preload private images',async(
 test('all three HTML entries launch the early reader before blocking CDN scripts',()=>{
   for(const name of ['index.html','viewer3d.html','editor.html']) {
     const html=readFileSync(new URL('../'+name,import.meta.url),'utf8');
-    const early=html.indexOf('src="./scene-early-photos.js"');
+    const early=html.search(/src="\.\/scene-early-photos\.js(?:\?[^\"]*)?"/);
     const gsap=html.indexOf('gsap@3.12.5');
     assert.ok(early>=0 && early<gsap,name+' must start network before viewer dependencies');
   }

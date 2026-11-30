@@ -7,9 +7,9 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { initComparison, updateComparison, comparisonNeedsRender } from './splat-compare.js';
-import { createSceneLabelPin, createSceneGroundFrame, SCENE_PIN_FLOAT_HEIGHT, SCENE_PIN_GROUND_Y, preloadSceneLabelPhotos, preloadSceneLabelThumbnails, scenePhotoItems, markerScaleForZoom } from './scene-label-pin.js?v=pinzoom-toggle-20261014b';
-import { renderScenePhotoGallery, hideScenePhotoGallery } from './scene-photo-gallery-view.js';
-import { createMobileDetailSheet, trackMapTaps } from './mobile-detail-sheet.js';
+import { createSceneLabelPin, createSceneGroundFrame, SCENE_PIN_FLOAT_HEIGHT, SCENE_PIN_GROUND_Y, preloadSceneLabelPhotos, preloadSceneLabelThumbnails, scenePhotoItems, markerScaleForZoom } from './scene-label-pin.js?v=media-20261130';
+import { renderScenePhotoGallery, hideScenePhotoGallery } from './scene-photo-gallery-view.js?v=media-20261130';
+import { createMobileDetailSheet, trackMapTaps } from './mobile-detail-sheet.js?v=media-20261130';
 import { loadSharedSceneBundle, sceneBundleApiUrl } from './scene-bundle-loader.js';
 import { findLabelAtTap, isTouchMapDevice } from './map-touch-input.js';
 import { gpsToScene, loadSiteGpsCalibration } from './site-gps-calibration.js';
@@ -2019,6 +2019,7 @@ function showSceneLabelDetail(obj) {
 }
 
 function resetSceneLabelPhoto(url, title) {
+  hideScenePhotoGallery('detail-photo-wrap');
   const wrap = document.getElementById('detail-photo-wrap');
   const img = document.getElementById('detail-photo');
   // Explicit CORS prevents COEP from blocking cross-origin signed photos.

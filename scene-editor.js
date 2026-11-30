@@ -1,3 +1,4 @@
+import { createSceneVideoPlayer } from './scene-video-player.js';
 // scene-editor.js — Phase 2 SLICE 2b: visual scene-object editor (label/button
 // kinds only — STL 'model' and 'widget' scripts are later slices).
 //
@@ -13,7 +14,7 @@ import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { generateQR } from './qr.js';
 import { createPhotoZoom } from './photo-zoom.js';
 import { optimiseScenePhoto } from './scene-photo-optimizer.js';
-import { createSceneLabelPin, createSceneGroundFrame, SCENE_PIN_FLOAT_HEIGHT, SCENE_PIN_GROUND_Y, scenePhotoItems, preloadSceneLabelPhotos, preloadSceneLabelThumbnails } from './scene-label-pin.js?v=pinzoom-toggle-20261014b';
+import { createSceneLabelPin, createSceneGroundFrame, SCENE_PIN_FLOAT_HEIGHT, SCENE_PIN_GROUND_Y, scenePhotoItems, preloadSceneLabelPhotos, preloadSceneLabelThumbnails } from './scene-label-pin.js?v=media-20261130';
 
 const SLUG = new URLSearchParams(location.search).get('site');
 
@@ -26,6 +27,7 @@ let _selectedId        = null;
 let _selectedPinPhotoPath = null;
 let _galleryBusy = false;
 let _photoZoom = null;
+let _videoPlayer = null;
 let _previewKey = null;
 let _editorPhotoWarmImages = new Map(); // current-scene only; signed links stay in memory
 let _editorPhotoWarmThumbs = new Map();
@@ -319,6 +321,8 @@ async function init() {
   const photoGallery = document.getElementById('prop-photo-gallery');
   _photoZoom = createPhotoZoom(photoPreview, { label: 'Selected pin photo' });
   photoField.insertBefore(_photoZoom.container, photoGallery);
+  _videoPlayer=createSceneVideoPlayer("Selected pin video");
+  photoField.insertBefore(_videoPlayer.container,photoGallery);
   _photoZoom.container.hidden = true;
   document.getElementById('prop-photo-remove-btn').addEventListener('click', onPhotoRemove);
   document.getElementById('prop-delete-btn').addEventListener('click', onDeleteClick);
@@ -928,6 +932,7 @@ const ACTION_FIELDS = {
 };
 
 function showPropertyPanel(obj) {
+  if(obj.kind!=='label')_videoPlayer?.clear();
   const inspectorTitle = document.getElementById('editor-inspector-kind');
   if (inspectorTitle) {
     inspectorTitle.textContent = ({
@@ -972,6 +977,7 @@ function updateActionFieldVisibility(type) {
 }
 
 function hidePropertyPanel() {
+  _videoPlayer?.clear();
   document.getElementById('property-panel').style.display = 'none';
   document.getElementById('empty-selection').style.display = 'block';
 }
@@ -986,26 +992,32 @@ function renderPinPhoto(obj) {
   const remove=document.getElementById('prop-photo-remove-btn');
   const upload=document.getElementById('prop-photo-upload-btn');
   const photos=scenePhotoItems(obj.props);
-  if (count) count.textContent=photos.length + ' / 6 photos';
+  if (count) count.textContent=photos.length + ' / 6 items';
   const selected=photos.find(p=>p.path===_selectedPinPhotoPath) || photos[0] || null;
   _selectedPinPhotoPath=selected?.path || null;
   const key = (obj.id || _selectedId || '') + ':' + (_selectedPinPhotoPath || '');
   if (_previewKey !== key) { _previewKey = key; _photoZoom?.reset(); }
-  if (_photoZoom) _photoZoom.container.hidden = !selected;
+  if (_photoZoom) _photoZoom.container.hidden = !selected || selected.type==='video';
   img.crossOrigin='anonymous';img.referrerPolicy='no-referrer';
   img.loading='eager';img.decoding='async';img.fetchPriority='high';
   img.style.display=selected?'block':'none';
   // This shared loader owns the image request and shows a delayed spinner
   // only when the selected signed photo really takes time to arrive.
-  if(selected)_photoZoom.setSource(selected.url,selected.thumbUrl);
-  else _photoZoom.clearSource();
+  if(selected?.type==='video'){
+    _photoZoom.clearSource();
+    _videoPlayer.show(selected.url);
+  } else {
+    _videoPlayer.clear();
+    if(selected)_photoZoom.setSource(selected.url,selected.thumbUrl);
+    else _photoZoom.clearSource();
+  }
   thumbs.replaceChildren();
   const pendingThumbnails=[];
   for(const [index,item] of photos.entries()){
     const tile=document.createElement('button');
     tile.type='button';tile.className='editor-gallery-thumb';
     tile.classList.toggle('selected',item.path===_selectedPinPhotoPath);
-    tile.setAttribute('aria-label','View photo '+(index+1));
+    tile.setAttribute('aria-label','View '+(item.type==='video'?'video ':'photo ')+(index+1));
     tile.setAttribute('aria-pressed',String(item.path===_selectedPinPhotoPath));
     const picture=document.createElement('img');
     picture.alt='Photo '+(index+1);picture.crossOrigin='anonymous';
@@ -1013,10 +1025,11 @@ function renderPinPhoto(obj) {
     picture.decoding='async';picture.fetchPriority='low';
     // Separate up-to-800px variants keep the inspector responsive on mobile.
     // Legacy JPEG photos simply reuse their original signed URL.
-    pendingThumbnails.push({picture,url:item.thumbUrl || item.url});
+    if(item.type!=='video')pendingThumbnails.push({picture,url:item.thumbUrl || item.url});
     const indexBadge=document.createElement('span');
     indexBadge.textContent=String(index+1);
-    tile.append(picture,indexBadge);
+    if(item.type==='video'){tile.textContent='▶ MP4';tile.style.fontSize='10px';tile.append(indexBadge);}
+    else tile.append(picture,indexBadge);
     tile.addEventListener('click',()=>{
       _selectedPinPhotoPath=item.path;
       renderPinPhoto(obj);
@@ -1030,14 +1043,14 @@ function renderPinPhoto(obj) {
     };
     img.addEventListener('load',releaseThumbnails,{once:true,signal:thumbnailAbort.signal});
     img.addEventListener('error',releaseThumbnails,{once:true,signal:thumbnailAbort.signal});
-    if(img.complete)releaseThumbnails();
+    if(img.complete || selected.type==='video')releaseThumbnails();
   }
   remove.style.display=selected?'':'none';
-  if(selected)remove.textContent='Remove photo '+(photos.indexOf(selected)+1);
+  if(selected)remove.textContent='Remove '+(selected.type==='video'?'video ':'photo ')+(photos.indexOf(selected)+1);
   upload.disabled=_galleryBusy || photos.length>=6;
   const status=document.getElementById('prop-photo-status');
   if(!photos.length && (obj.props?.photoPath || obj.props?.photoPaths?.length)) {
-    status.textContent='Photo preview unavailable. Reload the scene to refresh its signed links.';
+    status.textContent='Media preview unavailable. Reload the scene to refresh its signed links.';
   }
 }
 
@@ -1371,8 +1384,8 @@ async function onPhotoInput(event) {
   if(!entry || entry.obj.kind!=='label' || !files.length || _galleryBusy)return;
   const existing=scenePhotoItems(entry.obj.props).length;
   const slots=Math.max(0,6-existing);
-  if(!slots)return showToast('Maximum six photos per pin');
-  if(files.length>slots)showToast('Only '+slots+' more photo'+(slots===1?'':'s')+' can be added');
+  if(!slots)return showToast('Maximum six media items per pin');
+  if(files.length>slots)showToast('Only '+slots+' more item'+(slots===1?'':'s')+' can be added');
   const selectedFiles=files.slice(0,slots);
   // Scene selection is authoritative in the editor. Older/restored objects
   // may lack sceneId even though the object exists server-side.
@@ -1387,23 +1400,33 @@ async function onPhotoInput(event) {
     }
     // Flush debounced text/transform changes before the DB-owned gallery
     // update; otherwise an older full-object write can race against the photo.
-    if(!await flushSave(id))throw new Error('Save the pin before adding photos');
+    if(!await flushSave(id))throw new Error('Save the pin before adding media');
     let added=0;
     for(const file of selectedFiles){
       if (_objects.get(id)!==entry || _currentSceneId!==sceneId ||
           (entry.obj.sceneId && entry.obj.sceneId!==sceneId)) break;
-      status.textContent='Preparing photo '+(added+1)+' of '+selectedFiles.length+'…';
-      const {dataUrl,thumbnailDataUrl}=await optimiseScenePhoto(file);
-      status.textContent='Uploading photo '+(added+1)+' of '+selectedFiles.length+'…';
-      const response=await fetch(
-        '/api/sites/'+encodeURIComponent(SLUG)+'/scene-photos/gallery', {
+      const isVideo=file.type==='video/mp4' || /\\.mp4$/i.test(file.name);
+      let response;
+      if(isVideo) {
+        if(file.size>20_000_000)throw new Error('MP4 exceeds 20 MB');
+        status.textContent='Uploading video '+(added+1)+' of '+selectedFiles.length+'…';
+        const query=new URLSearchParams({sceneId,objectId:id});
+        response=await fetch('/api/sites/'+encodeURIComponent(SLUG)+'/scene-photos/gallery-video?'+query,{
+          method:'POST',credentials:'same-origin',headers:{'Content-Type':'video/mp4'},body:file
+        });
+      } else {
+        status.textContent='Preparing photo '+(added+1)+' of '+selectedFiles.length+'…';
+        const {dataUrl,thumbnailDataUrl}=await optimiseScenePhoto(file);
+        status.textContent='Uploading photo '+(added+1)+' of '+selectedFiles.length+'…';
+        response=await fetch('/api/sites/'+encodeURIComponent(SLUG)+'/scene-photos/gallery',{
           method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},
           body:JSON.stringify({sceneId,objectId:id,dataUrl,thumbnailDataUrl})
         });
+      }
       const result=await response.json().catch(()=>({}));
       if(!response.ok){
         if(response.status===401)window._snShowLoginGate?.();
-        throw new Error(result.error || 'Photo upload failed ('+response.status+')');
+        throw new Error(result.error || 'Media upload failed ('+response.status+')');
       }
       if(!result.props)throw new Error('Gallery response incomplete');
       entry.obj.props={...entry.obj.props,...result.props};
@@ -1412,9 +1435,9 @@ async function onPhotoInput(event) {
       added++;
       if(_selectedId===id)renderPinPhoto(entry.obj);
     }
-    if(added)showToast(added+' photo'+(added===1?'':'s')+' uploaded');
+    if(added)showToast(added+' item'+(added===1?'':'s')+' uploaded');
   }catch(error){
-    uploadFailure = error.message || 'Photo upload failed';
+    uploadFailure = error.message || 'Media upload failed';
     showToast(uploadFailure);
   }finally{
     _galleryBusy=false;
@@ -1422,7 +1445,7 @@ async function onPhotoInput(event) {
       renderPinPhoto(entry.obj);
       // Keep failures visible after the short toast. A successful retry
       // clears the previous error once the gallery is refreshed.
-      status.textContent = uploadFailure ? uploadFailure + ' — photo was not added.' : '';
+      status.textContent = uploadFailure ? uploadFailure + ' — upload did not complete.' : '';
     }
   }
 }
@@ -1434,7 +1457,7 @@ async function onPhotoRemove() {
   if(!entry || entry.obj.kind!=='label' || !path || _galleryBusy)return;
   _galleryBusy=true;
   const status=document.getElementById('prop-photo-status');
-  status.textContent='Removing photo…';
+  status.textContent='Removing media…';
   document.getElementById('prop-photo-remove-btn').disabled=true;
   try{
     if(!await flushSave(id))throw new Error('Save the pin before removing photos');
@@ -1445,13 +1468,13 @@ async function onPhotoRemove() {
     const result=await r.json().catch(()=>({}));
     if(!r.ok){
       if(r.status===401)window._snShowLoginGate?.();
-      throw new Error(result.error || 'Could not remove photo');
+      throw new Error(result.error || 'Could not remove media');
     }
     entry.obj.props={...entry.obj.props,...result.props};
     _selectedPinPhotoPath=null;
-    showToast('Photo removed');
+    showToast('Media removed');
   }catch(error){
-    showToast(error.message || 'Could not remove photo');
+    showToast(error.message || 'Could not remove media');
   }finally{
     _galleryBusy=false;
     document.getElementById('prop-photo-remove-btn').disabled=false;

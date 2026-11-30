@@ -600,6 +600,38 @@ const server = http.createServer((req, res) => {
   // in a private Supabase bucket. Reads are signed on scene bundle GET.
   // Multi-photo scene gallery. Metadata is updated transactionally with the
   // private Storage write. Legacy /scene-photos endpoints stay compatible.
+  const _videoMatch = /^\/api\/sites\/([^/]+)\/scene-photos\/gallery-video$/.exec(pathname);
+  if (_videoMatch && req.method==='POST') {
+    const slug=_videoMatch[1];
+    if(!SLUG_RE.test(slug))return _json(res,404,{error:'not found'});
+    if(_rateLimited(req,res,'gallery-upload',60,3600000))return;
+    _requireSiteEditor(req,res,slug,session=>{
+      (async()=>{
+        if(req.headers['content-type']!=='video/mp4')return _json(res,415,{error:'MP4 video required'});
+        const objectId=url.searchParams.get('objectId');
+        const sceneId=await _managedGallerySceneOrRespond(res,slug,objectId,url.searchParams.get('sceneId'),session);
+        if(!sceneId)return;
+        const limit=scenePhotos.MAX_VIDEO_BYTES;
+        if(Number(req.headers['content-length'])>limit)return _json(res,413,{error:'MP4 exceeds 20 MB'});
+        const chunks=[];let size=0;
+        // Do not allocate base64 or parse video data as JSON.
+        for await(const chunk of req) {
+          size+=chunk.length;
+          if(size>limit){chunks.length=0;continue;}
+          chunks.push(chunk);
+        }
+        if(size>limit)return _json(res,413,{error:'MP4 exceeds 20 MB'});
+        const result=await scenePhotoGallery.createGalleryPhoto(slug,sceneId,objectId,null,{videoBytes:Buffer.concat(chunks,size)});
+        _json(res,200,result);
+      })().catch(e=>{
+        if(res.writableEnded)return;
+        const status=[400,404,409,413,422].includes(e.status)?e.status:500;
+        if(status===500)console.error('[scene-video-gallery]',e.message);
+        _json(res,status,{error:status===500?'Video upload failed':e.message});
+      });
+    });
+    return;
+  }
   const _galleryMatch = /^\/api\/sites\/([^/]+)\/scene-photos\/gallery$/.exec(pathname);
   if (_galleryMatch && (req.method === 'POST' || req.method === 'DELETE')) {
     const slug = _galleryMatch[1];

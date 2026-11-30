@@ -85,12 +85,14 @@ test('photo zoom mounting retains its original parent before moving the photo',(
     return {container:zoomContainer};
   };
   const state={};
-  new Function('document','createPhotoZoom', '_state',
-    'let _photoZoom=null;'+snippet+' _state.zoom=_photoZoom;'
-  )(document,createPhotoZoom,state);
+  const videoContainer=new Element('video container');
+  const createSceneVideoPlayer=()=>({container:videoContainer});
+  new Function('document','createPhotoZoom','createSceneVideoPlayer','_state',
+    'let _photoZoom=null,_videoPlayer=null;'+snippet+' _state.zoom=_photoZoom;'
+  )(document,createPhotoZoom,createSceneVideoPlayer,state);
   assert.equal(img.parentElement,viewport);
   assert.equal(zoomContainer.parentElement,field);
-  assert.deepEqual(field.children.map(x=>x.name),['photo preview','zoom container','gallery']);
+  assert.deepEqual(field.children.map(x=>x.name),['photo preview','zoom container','video container','gallery']);
   assert.equal(state.zoom.container.hidden,true);
 });
 

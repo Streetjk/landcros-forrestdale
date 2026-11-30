@@ -4,10 +4,12 @@ const { pool, getSiteId } = require('./supabase-db');
 const BUCKET = 'sitenav-scene-photos';
 const MAX_PHOTO_BYTES = 4_600_000;
 const MAX_THUMB_BYTES = 230_000;
+const {MAX_VIDEO_BYTES}=require('./scene-video-validation');
 const BUCKET_FILE_SIZE_LIMIT = 5_000_000;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 let client = null;
 let bucketReady = false;
+let videoBucketReady = false;
 
 function storageClient() {
   if (!client) {
@@ -79,36 +81,38 @@ async function assertOwnsLabel(slug, sceneId, objectId) {
   if (!rows.length) throw Object.assign(new Error('Scene label not found'), { status: 404 });
 }
 
-function bucketUpgradeOptions(data) {
+function bucketUpgradeOptions(data,{video=false}={}) {
+  const targetLimit=video ? MAX_VIDEO_BYTES : BUCKET_FILE_SIZE_LIMIT;
+  const targetTypes=video ? ['image/webp','video/mp4'] : ['image/webp'];
   if (data.public) throw new Error('Scene photo bucket must be private');
   const allowed = data.allowed_mime_types ?? data.allowedMimeTypes;
   const currentLimitRaw = data.file_size_limit ?? data.fileSizeLimit;
   const currentLimit = currentLimitRaw == null ? null : Number(currentLimitRaw);
   const needsSizeUpgrade = currentLimit !== null && Number.isFinite(currentLimit)
-    && currentLimit > 0 && currentLimit < BUCKET_FILE_SIZE_LIMIT;
+    && currentLimit > 0 && currentLimit < targetLimit;
   const needsMimeUpgrade = Array.isArray(allowed) && allowed.length > 0
-    && !allowed.includes('image/webp');
+    && targetTypes.some(type => !allowed.includes(type));
   if (!needsSizeUpgrade && !needsMimeUpgrade) return null;
   const options = { public: false };
   if (Array.isArray(allowed) && allowed.length) {
     options.allowedMimeTypes = needsMimeUpgrade
-      ? [...new Set([...allowed, 'image/webp'])] : allowed;
+      ? [...new Set([...allowed, ...targetTypes])] : allowed;
   }
   if (currentLimit !== null && Number.isFinite(currentLimit) && currentLimit > 0) {
-    options.fileSizeLimit = Math.max(currentLimit, BUCKET_FILE_SIZE_LIMIT);
+    options.fileSizeLimit = Math.max(currentLimit, targetLimit);
   }
   return options;
 }
 
-async function ensureBucket() {
-  if (bucketReady) return;
+async function ensureBucket(video=false) {
+  if (bucketReady && (!video || videoBucketReady)) return;
   const storage = storageClient().storage;
   const { data, error } = await storage.getBucket(BUCKET);
   if (data) {
     // Existing buckets were initially capped at 1 MB. Upgrade the cap for
     // 4K photos and extend legacy JPEG-only MIME lists without making the
     // bucket public or reducing a larger administrator-configured limit.
-    const options = bucketUpgradeOptions(data);
+    const options = bucketUpgradeOptions(data,{video});
     if (options) {
       const { error: updateError } = await storage.updateBucket(BUCKET, options);
       if (updateError) throw updateError;
@@ -116,12 +120,13 @@ async function ensureBucket() {
   } else {
     if (error && !/not found|404|does not exist/i.test(String(error.message || ''))) throw error;
     const { error: createError } = await storage.createBucket(BUCKET, {
-      public: false, fileSizeLimit: BUCKET_FILE_SIZE_LIMIT,
-      allowedMimeTypes: ['image/jpeg','image/webp'],
+      public: false, fileSizeLimit: video ? MAX_VIDEO_BYTES : BUCKET_FILE_SIZE_LIMIT,
+      allowedMimeTypes: video ? ['image/jpeg','image/webp','video/mp4'] : ['image/jpeg','image/webp'],
     });
     if (createError && !/already exists|duplicate/i.test(String(createError.message || ''))) throw createError;
   }
   bucketReady = true;
+  if(video)videoBucketReady=true;
 }
 
 async function uploadPhoto(slug, sceneId, objectId, dataUrl) {
@@ -200,12 +205,12 @@ async function withSignedPhotos(objects, { signPaths = signPhotoPaths } = {}) {
     const prefix = obj.sceneId + '/' + obj.id + '/gallery/';
     const gallery = Array.isArray(props.photoPaths) ? props.photoPaths.filter(path =>
       typeof path === 'string' && path.startsWith(prefix) &&
-      /\.(jpg|webp)$/.test(path) &&
-      UUID_RE.test(path.slice(prefix.length).replace(/\.(jpg|webp)$/,''))
+      /\.(jpg|webp|mp4)$/.test(path) &&
+      UUID_RE.test(path.slice(prefix.length).replace(/\.(jpg|webp|mp4)$/,''))
     ).slice(0, 6) : [];
     const paths = [...new Set([...(props.photoPath === legacy ? [legacy] : []),...gallery])];
     const thumbs = Array.isArray(props.photoThumbPaths)
-      ? gallery.map(thumbnailPathForGallery).filter(path => props.photoThumbPaths.includes(path)) : [];
+      ? gallery.filter(path=>!path.endsWith('.mp4')).map(thumbnailPathForGallery).filter(path => props.photoThumbPaths.includes(path)) : [];
     return {obj,props,legacy,paths,thumbs};
   });
   const signed = await signPaths(prepared.flatMap(row => [...(row.paths||[]),...(row.thumbs||[])]));
@@ -214,13 +219,13 @@ async function withSignedPhotos(objects, { signPaths = signPhotoPaths } = {}) {
     const thumbPaths=new Set(thumbs);
     const items = paths.flatMap(path => {
       if (!signed.get(path)) return [];
-      const thumb = path.endsWith('/photo.jpg') ? null : thumbnailPathForGallery(path);
+      const thumb = (path.endsWith('/photo.jpg') || path.endsWith('.mp4')) ? null : thumbnailPathForGallery(path);
       const thumbUrl = thumb && thumbPaths.has(thumb) ? signed.get(thumb) : null;
-      return [{path,url:signed.get(path),...(thumbUrl ? {thumbUrl} : {})}];
+      return [{path,url:signed.get(path),...(path.endsWith('.mp4') ? {type:'video'} : {}),...(thumbUrl ? {thumbUrl} : {})}];
     });
     // Response-only links: saveSceneObject strips these before any DB write.
     props.photoItems = items;
-    props.photoUrls = items.map(item => item.url);
+    props.photoUrls = items.filter(item=>item.type!=='video').map(item => item.url);
     props.photoUrl = props.photoPath === legacy
       ? items.find(item => item.path === legacy)?.url || null : null;
     return {...obj,props};
@@ -228,11 +233,11 @@ async function withSignedPhotos(objects, { signPaths = signPhotoPaths } = {}) {
 }
 
 async function uploadGalleryObject(path,bytes,contentType='image/jpeg') {
-  await ensureBucket();
-  if (!['image/jpeg','image/webp'].includes(contentType) ||
-      !path.endsWith(contentType === 'image/webp' ? '.webp' : '.jpg')) {
+  if (!['image/jpeg','image/webp','video/mp4'].includes(contentType) ||
+      !path.endsWith(contentType === 'video/mp4' ? '.mp4' : contentType === 'image/webp' ? '.webp' : '.jpg')) {
     throw Object.assign(new Error('Photo type and extension do not match'),{status:400});
   }
+  await ensureBucket(contentType==='video/mp4');
   const {error}=await storageClient().storage.from(BUCKET).upload(path,bytes,{
     contentType,upsert:false,cacheControl:'300',
   });
@@ -242,7 +247,7 @@ async function uploadGalleryObject(path,bytes,contentType='image/jpeg') {
 async function copyGalleryPhotoPath(sourceSceneId,sourceObjectId,sourcePath,targetSceneId,targetObjectId) {
   const prefix=sourceSceneId+'/'+sourceObjectId+'/gallery/';
   const match=typeof sourcePath==='string' && sourcePath.startsWith(prefix)
-    ? /^([0-9a-f-]{36})\.(jpg|webp)$/i.exec(sourcePath.slice(prefix.length)) : null;
+    ? /^([0-9a-f-]{36})\.(jpg|webp|mp4)$/i.exec(sourcePath.slice(prefix.length)) : null;
   if (!match || !UUID_RE.test(match[1])) {
     throw Object.assign(new Error('Invalid source gallery photo'),{status:422});
   }
@@ -265,7 +270,7 @@ async function copyGalleryThumbnailPath(sourceSceneId,sourceObjectId,sourcePath,
   return dest;
 }
 
-module.exports = { BUCKET, MAX_PHOTO_BYTES, MAX_THUMB_BYTES, BUCKET_FILE_SIZE_LIMIT,
+module.exports = { BUCKET, MAX_VIDEO_BYTES, MAX_PHOTO_BYTES, MAX_THUMB_BYTES, BUCKET_FILE_SIZE_LIMIT,
   bucketUpgradeOptions, photoPath,
   decodeJpegDataUrl, decodePhotoDataUrl, thumbnailPathForGallery,
   assertOwnsLabel, uploadPhoto, deletePhoto, signPhoto, signPhotoPaths, withSignedPhotos };

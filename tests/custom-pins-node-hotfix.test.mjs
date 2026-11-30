@@ -49,7 +49,7 @@ test('failed scene or pin loads stay visible as failures and can be retried', ()
   assert.match(editor, /showSceneReloadError\('Saved pins could not be loaded\.', loadObjects\)/);
   assert.match(editor, /const enabled = !!_currentSceneId && _sceneObjectsReady/);
   assert.match(editor, /_sceneObjectsReady = true;\s*updateAddButtonsEnabled\(\)/);
-  assert.match(editor, /status\.textContent = uploadFailure \? uploadFailure \+ ' — photo was not added\.'/);
+  assert.match(editor, /status\.textContent = uploadFailure \? uploadFailure \+ ' — upload did not complete\.'/);
 });
 
 test('gallery finds the stored scene from the pin before checking caller scene IDs', () => {

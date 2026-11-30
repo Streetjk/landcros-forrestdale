@@ -20,7 +20,7 @@
   }
   </script>
 
-  <script src="./scene-early-photos.js" data-scene-mode="editor"></script>
+  <script src="./scene-early-photos.js?v=media-20261130" data-scene-mode="editor"></script>
 
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -447,10 +447,10 @@
         </div>
         <div class="editor-field editor-photo-field">
           <div class="editor-photo-title">
-            <label class="form-label" for="prop-photo-input">Photo gallery</label>
-            <span id="prop-photo-count">0 / 6 photos</span>
+            <label class="form-label" for="prop-photo-input">Media gallery</label>
+            <span id="prop-photo-count">0 / 6 items</span>
           </div>
-          <input id="prop-photo-input" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden>
+          <input id="prop-photo-input" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,.mp4" multiple hidden>
           <img id="prop-photo-preview" alt="Pin photo preview" style="display:none">
           <div id="prop-photo-gallery" class="editor-photo-gallery" aria-label="Pin photo thumbnails"></div>
           <button type="button" id="prop-photo-upload-btn" class="editor-photo-upload-btn">
@@ -461,7 +461,7 @@
                 <path d="m4 17 5-5 3 3 3-4 5 6"/>
               </svg>
             </span>
-            <span class="editor-upload-copy"><strong>Add photos</strong><small>Up to 6 per pin · JPEG, PNG or WebP · 15 MB source · up to 4K detail</small></span>
+            <span class="editor-upload-copy"><strong>Add photos or video</strong><small>Up to 6 items · JPEG, PNG, WebP (15 MB source) · H.264 MP4 (20 MB)</small></span>
           </button>
           <button type="button" id="prop-photo-remove-btn" style="display:none">Remove photo</button>
           <small id="prop-photo-status" role="status" aria-live="polite"></small>
@@ -668,7 +668,7 @@
   }
   </script>
 
-<script type="module" src="./viewer3d.js?v=editor-recovery-20261020a"></script>
+<script type="module" src="./viewer3d.js?v=media-20261130"></script>
 <script>
   // Mobile scene editor drawer: expose the full 3D canvas for placement while
   // keeping the inspector reachable with a single 44px touch target.
@@ -737,7 +737,7 @@
   })();
 </script>
 
-<script type="module" src="./scene-editor.js?v=editor-panel-20261020b"></script>
+<script type="module" src="./scene-editor.js?v=media-20261130"></script>
 <div id="scripts-modal" role="dialog" aria-modal="true" aria-labelledby="scripts-modal-title" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:1000;align-items:center;justify-content:center;">
   <div style="background:#1a1d29;border-radius:12px;padding:20px;width:480px;max-height:80vh;overflow-y:auto;color:#fff;font-family:'DM Sans',sans-serif;">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">

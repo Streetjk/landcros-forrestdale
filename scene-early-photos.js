@@ -22,7 +22,7 @@
       const seen=new Set();
       for (const obj of objects) {
         if (obj?.kind !== 'label') continue;
-        const first=Array.isArray(obj.props?.photoItems) ? obj.props.photoItems[0] : null;
+        const first=Array.isArray(obj.props?.photoItems) ? obj.props.photoItems.find(item=>item.type!=='video' && !item.path?.endsWith('.mp4')) : null;
         const preview=first?.thumbUrl;
         const full=first?.url || obj.props?.photoUrl;
         for (const [url,kind] of [[preview,'thumb'],[full,'full']]) {

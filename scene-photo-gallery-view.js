@@ -1,4 +1,5 @@
-import { scenePhotoItems } from './scene-label-pin.js';
+import { scenePhotoItems } from './scene-label-pin.js?v=media-20261130';
+import { createSceneVideoPlayer } from './scene-video-player.js';
 import { createPhotoZoom } from './photo-zoom.js?v=photoload-20261019b';
 
 // Shared responsive photo gallery for public/admin scene pin details.
@@ -22,10 +23,14 @@ export function renderScenePhotoGallery({
   const existing=frame.querySelector('img[id]');
   frame._thumbAbort?.abort();
   frame._thumbAbort=null;
+  frame._videoPlayer?.clear();
+  frame._videoPlayer=null;
   frame._photoZoom?.destroy();
   frame._photoZoom=null;
   frame.replaceChildren();
   const photos=scenePhotoItems(props);
+  frame.dataset.mediaCount=String(photos.length);
+  frame.dataset.videoCount=String(photos.filter(item=>item.type==='video').length);
   frame.hidden=photos.length===0;
   if(!photos.length) {
     if(existing)frame.appendChild(existing);
@@ -47,25 +52,39 @@ export function renderScenePhotoGallery({
   const photoZoom=createPhotoZoom(main, { label: 'Photo of '+(title||'scene location') });
   frame._photoZoom=photoZoom;
   frame.appendChild(photoZoom.container);
+  const player=createSceneVideoPlayer('Video of '+(title||'scene location'));
+  frame._videoPlayer=player;
+  frame.appendChild(player.container);
+  const displayItem=item=>{
+    if(item.type==='video'){
+      photoZoom.clearSource();
+      photoZoom.container.hidden=true;
+      player.show(item.url);
+    } else {
+      player.clear();
+      photoZoom.container.hidden=false;
+      photoZoom.setSource(item.url,item.thumbUrl);
+    }
+  };
 
   if(photos.length===1) {
-    photoZoom.setSource(photos[0].url, photos[0].thumbUrl);
+    displayItem(photos[0]);
     return frame;
   }
   const bar=document.createElement('div');
   bar.className='scene-gallery-toolbar';
   const prev=document.createElement('button');
   prev.type='button';prev.textContent='‹';
-  prev.setAttribute('aria-label','Previous photo');
+  prev.setAttribute('aria-label','Previous media');
   const count=document.createElement('span');
   count.setAttribute('aria-live','polite');
   const next=document.createElement('button');
   next.type='button';next.textContent='›';
-  next.setAttribute('aria-label','Next photo');
+  next.setAttribute('aria-label','Next media');
   bar.append(prev,count,next);
   const thumbs=document.createElement('div');
   thumbs.className='scene-gallery-thumbnails';
-  thumbs.setAttribute('aria-label','Choose photo');
+  thumbs.setAttribute('aria-label','Choose media');
   frame.append(bar,thumbs);
 
   let selected=0;
@@ -87,7 +106,8 @@ export function renderScenePhotoGallery({
   const show=index=>{
     selected=(index+photos.length)%photos.length;
     photoZoom.reset();
-    photoZoom.setSource(photos[selected].url, photos[selected].thumbUrl);
+    displayItem(photos[selected]);
+    if(photos[selected].type==='video')startThumbnails();
     count.textContent=(selected+1)+' / '+photos.length;
     buttons.forEach((button,i)=>{
       button.setAttribute('aria-pressed',String(selected===i));
@@ -98,12 +118,17 @@ export function renderScenePhotoGallery({
     const button=document.createElement('button');
     button.type='button';
     button.className='scene-gallery-thumb';
-    button.setAttribute('aria-label','View photo '+(i+1)+' of '+photos.length);
+    button.setAttribute('aria-label','View '+(item.type==='video'?'video ':'photo ')+(i+1)+' of '+photos.length);
     const img=document.createElement('img');
     img.alt='';img.crossOrigin='anonymous';img.referrerPolicy='no-referrer';
     img.loading='lazy';img.decoding='async';img.fetchPriority='low';
-    thumbnailQueue.push({img,url:item.thumbUrl || item.url});
-    button.appendChild(img);
+    if(item.type==='video'){
+      button.textContent='▶ MP4';
+      button.style.fontSize='11px';
+    } else {
+      thumbnailQueue.push({img,url:item.thumbUrl || item.url});
+      button.appendChild(img);
+    }
     button.addEventListener('click',()=>show(i));
     thumbs.appendChild(button);
     buttons.push(button);
@@ -119,11 +144,15 @@ export function hideScenePhotoGallery(frameId='detail-scene-photo-wrap') {
   const frame=document.getElementById(frameId);
   if(!frame)return;
   frame.hidden=true;
+  delete frame.dataset.mediaCount;
+  delete frame.dataset.videoCount;
   // Preserve the legacy image element. The single-photo renderer references
   // its stable ID when the visitor switches back from a multi-photo pin.
   const main=frame.querySelector('img[id]');
   frame._thumbAbort?.abort();
   frame._thumbAbort=null;
+  frame._videoPlayer?.clear();
+  frame._videoPlayer=null;
   frame._photoZoom?.destroy();
   frame._photoZoom=null;
   main?.removeAttribute('src');

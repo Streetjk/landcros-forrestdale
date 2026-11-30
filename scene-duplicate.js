@@ -106,8 +106,8 @@ async function duplicateScene(slug, sourceId, requestedName, actorId, {
           copiedPaths.push(path);
           copiedPhotoCount++;
           paths.push(path);
-          const originalThumb=photos.thumbnailPathForGallery(src);
-          if(sourceThumbs.includes(originalThumb)){
+          const originalThumb=src.endsWith('.mp4') ? null : photos.thumbnailPathForGallery(src);
+          if(originalThumb && sourceThumbs.includes(originalThumb)){
             const thumb=await copyGalleryThumbnail(sourceId,obj.id,originalThumb,id,targetId);
             copiedPaths.push(thumb);
             thumbs.push(thumb);

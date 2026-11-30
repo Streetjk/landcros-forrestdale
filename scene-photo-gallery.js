@@ -3,6 +3,7 @@
 const crypto = require('crypto');
 const {pool,getSiteId} = require('./supabase-db');
 const storage = require('./scene-photo-storage');
+const {decodeVideo}=require('./scene-video-validation');
 
 const MAX_PHOTOS=6;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -11,7 +12,7 @@ function galleryPath(sceneId,objectId,photoId,extension='jpg') {
   if (![sceneId,objectId,photoId].every(id=>UUID.test(id||''))) {
     throw Object.assign(new Error('Invalid gallery identifier'),{status:400});
   }
-  if (!['jpg','webp'].includes(extension)) throw galleryError('Invalid photo format');
+  if (!['jpg','webp','mp4'].includes(extension)) throw galleryError('Invalid photo format');
   return `${sceneId}/${objectId}/gallery/${photoId}.${extension}`;
 }
 function validGalleryPaths(props,sceneId,objectId) {
@@ -19,13 +20,13 @@ function validGalleryPaths(props,sceneId,objectId) {
   const values=Array.isArray(props?.photoPaths)?props.photoPaths:[];
   return [...new Set(values.filter(v=>
     typeof v==='string' && v.startsWith(prefix) &&
-    /\.(jpg|webp)$/.test(v) &&
-    UUID.test(v.slice(prefix.length).replace(/\.(jpg|webp)$/,''))
+    /\.(jpg|webp|mp4)$/.test(v) &&
+    UUID.test(v.slice(prefix.length).replace(/\.(jpg|webp|mp4)$/,''))
   ))].slice(0,MAX_PHOTOS);
 }
 function validGalleryThumbnailPaths(props,sceneId,objectId) {
   const allowed=new Set(validGalleryPaths(props,sceneId,objectId)
-    .map(storage.thumbnailPathForGallery));
+    .filter(path=>!path.endsWith('.mp4')).map(storage.thumbnailPathForGallery));
   return [...new Set((Array.isArray(props?.photoThumbPaths)?props.photoThumbPaths:[])
     .filter(path=>allowed.has(path)))];
 }
@@ -46,13 +47,14 @@ async function galleryPropsForRead(sceneId,objectId,props) {
 
 async function createGalleryPhoto(slug,sceneId,objectId,dataUrl,{
   thumbnailDataUrl=null,
+  videoBytes=null,
   getSite=getSiteId,
   connect=()=>pool().connect(),
   upload=storage.uploadGalleryObject,
   remove=storage.removeClonedSceneLabelPhotos,
   readProps=galleryPropsForRead,
 }={}) {
-  const photo=storage.decodePhotoDataUrl(dataUrl);
+  const photo=videoBytes===null ? storage.decodePhotoDataUrl(dataUrl) : decodeVideo(videoBytes);
   const thumbnail=thumbnailDataUrl == null ? null
     : storage.decodePhotoDataUrl(thumbnailDataUrl,{maxBytes:storage.MAX_THUMB_BYTES});
   if(thumbnail && thumbnail.contentType!==photo.contentType) {
@@ -75,7 +77,7 @@ async function createGalleryPhoto(slug,sceneId,objectId,dataUrl,{
     const previous=validGalleryPaths(current,sceneId,objectId);
     const previousThumbs=validGalleryThumbnailPaths(current,sceneId,objectId);
     if (previous.length + (current.photoPath===storage.photoPath(sceneId,objectId)?1:0) >= MAX_PHOTOS) {
-      throw galleryError('Maximum six photos per pin',422);
+      throw galleryError('Maximum six media items per pin',422);
     }
     const path=galleryPath(sceneId,objectId,crypto.randomUUID(),photo.extension);
     uploadedPaths.push(path);
@@ -138,7 +140,7 @@ async function deleteGalleryPhoto(slug,sceneId,objectId,photoPath,{
     if(photoPath===legacy)next.photoPath=null;
     else {
       next.photoPaths=gallery.filter(p=>p!==photoPath);
-      next.photoThumbPaths=thumbs.filter(p=>p!==storage.thumbnailPathForGallery(photoPath));
+      next.photoThumbPaths=thumbs.filter(p=>photoPath.endsWith('.mp4') || p!==storage.thumbnailPathForGallery(photoPath));
     }
     delete next.photoUrl;delete next.photoUrls;delete next.photoItems;
     const updated=await client.query(
@@ -148,7 +150,7 @@ async function deleteGalleryPhoto(slug,sceneId,objectId,photoPath,{
     );
     if(updated.rowCount!==1)throw galleryError('Photo remove failed',409);
     await client.query('COMMIT');committed=true;
-    const thumbPath=photoPath===legacy?null:storage.thumbnailPathForGallery(photoPath);
+    const thumbPath=photoPath===legacy || photoPath.endsWith('.mp4') ? null : storage.thumbnailPathForGallery(photoPath);
     try{await remove([photoPath,...(thumbPath && thumbs.includes(thumbPath)?[thumbPath]:[])]);}
     catch(error){console.error('[gallery] orphan photo cleanup:',error.message);}
     return {props:await readProps(sceneId,objectId,next),count:allStoredPaths(next,sceneId,objectId).length};
