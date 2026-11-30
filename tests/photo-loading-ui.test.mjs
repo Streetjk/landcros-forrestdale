@@ -189,3 +189,45 @@ test('both viewers call tracked image loading and have reduced-motion styling', 
   assert.match(css,/prefers-reduced-motion:reduce/);
   assert.doesNotMatch(css,/\.sn-photo-zoom-controls/);
 });
+
+
+test('zooming a preview immediately requests full detail and does not leave a low-resolution image magnified',()=>{
+  const images=[], previousImage=globalThis.Image;
+  globalThis.Image=class {constructor(){images.push(this);}set src(v){this.url=v;}};
+  try{
+    const image=new Element('img'),z=createPhotoZoom(image);
+    const full='https://photo.example.test/full.webp',thumb='https://photo.example.test/thumb.webp';
+    z.setSource(full,thumb);
+    image.dispatch('load');
+    assert.equal(z.viewport.dataset.photoQuality,'preview');
+    z.zoomAt(4);
+    assert.equal(image.src,full);
+    assert.equal(z.photoState,'pending');
+    assert.equal(z.viewport.dataset.photoQuality,'loading-full');
+    assert.equal(images[0].onload,null);
+    image.dispatch('load');
+    assert.equal(z.viewport.dataset.photoQuality,'full');
+    assert.equal(z.photoState,'ready');
+    assert.ok(parseFloat(image.style.height)>200);
+    assert.doesNotMatch(image.style.transform,/scale\(/);
+    z.destroy();
+  }finally{globalThis.Image=previousImage;}
+});
+
+test('failed background full-resolution fetch retries directly rather than silently retaining the preview',()=>{
+  const images=[],previousImage=globalThis.Image;
+  globalThis.Image=class {constructor(){images.push(this);}set src(v){this.url=v;}};
+  try{
+    const image=new Element('img'),z=createPhotoZoom(image);
+    const full='https://photo.example.test/full.webp',thumb='https://photo.example.test/thumb.webp';
+    z.setSource(full,thumb);
+    image.dispatch('load');
+    images[0].onerror();
+    assert.equal(image.src,full);
+    assert.equal(z.viewport.dataset.photoQuality,'loading-full');
+    image.dispatch('error');
+    assert.equal(z.photoState,'error');
+    assert.equal(z.viewport.dataset.photoQuality,'error');
+    z.destroy();
+  }finally{globalThis.Image=previousImage;}
+});

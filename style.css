@@ -553,8 +553,9 @@ textarea.form-input      { resize: vertical; min-height: 68px; }
 .sn-photo-zoom.sn-photo-zoomed { cursor:grab; }
 .sn-photo-zoom.sn-photo-zoomed:active { cursor:grabbing; }
 .sn-photo-zoom .sn-photo-zoom-image {
-  display:block!important;width:100%!important;height:100%!important;
-  max-height:none!important;object-fit:contain!important;
+  position:absolute!important;left:50%;top:50%;display:block!important;
+  width:var(--sn-photo-width,100%)!important;height:var(--sn-photo-height,100%)!important;
+  max-width:none!important;max-height:none!important;object-fit:contain!important;
   transform-origin:center center;pointer-events:none;
   user-select:none;-webkit-user-drag:none;
 }
