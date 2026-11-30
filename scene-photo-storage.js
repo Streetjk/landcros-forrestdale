@@ -2,10 +2,10 @@
 const { createClient } = require('@supabase/supabase-js');
 const { pool, getSiteId } = require('./supabase-db');
 const BUCKET = 'sitenav-scene-photos';
-const MAX_PHOTO_BYTES = 4_600_000;
+const MAX_PHOTO_BYTES = 8_100_000;
 const MAX_THUMB_BYTES = 230_000;
 const {MAX_VIDEO_BYTES}=require('./scene-video-validation');
-const BUCKET_FILE_SIZE_LIMIT = 5_000_000;
+const BUCKET_FILE_SIZE_LIMIT = 9_000_000;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 let client = null;
 let bucketReady = false;

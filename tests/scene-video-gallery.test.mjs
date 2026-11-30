@@ -34,7 +34,7 @@ test('bounded MP4 container validator accepts AVC and rejects HEVC, malformed an
 test('video bucket upgrade preserves private image configuration and higher existing limits',()=>{
   assert.deepEqual(storage.bucketUpgradeOptions({public:false,file_size_limit:5000000,allowed_mime_types:['image/jpeg','image/webp']},{video:true}),
     {public:false,fileSizeLimit:MAX_VIDEO_BYTES,allowedMimeTypes:['image/jpeg','image/webp','video/mp4']});
-  assert.equal(storage.bucketUpgradeOptions({public:false,file_size_limit:5000000,allowed_mime_types:['image/jpeg','image/webp']}),null);
+  assert.equal(storage.bucketUpgradeOptions({public:false,file_size_limit:9000000,allowed_mime_types:['image/jpeg','image/webp']}),null);
   assert.equal(storage.bucketUpgradeOptions({public:false,file_size_limit:50000000,allowed_mime_types:['image/jpeg','image/webp','video/mp4']},{video:true}),null);
   assert.throws(()=>storage.bucketUpgradeOptions({public:true},{video:true}),/private/);
 });

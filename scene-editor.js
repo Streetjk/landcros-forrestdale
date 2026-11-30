@@ -12,8 +12,8 @@ import * as THREE from 'three';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { generateQR } from './qr.js';
-import { createPhotoZoom } from './photo-zoom.js';
-import { optimiseScenePhoto } from './scene-photo-optimizer.js';
+import { createPhotoZoom } from './photo-zoom.js?v=photo-detail-20261130';
+import { optimiseScenePhoto } from './scene-photo-optimizer.js?v=photo-detail-20261130';
 import { createSceneLabelPin, createSceneGroundFrame, SCENE_PIN_FLOAT_HEIGHT, SCENE_PIN_GROUND_Y, scenePhotoItems, preloadSceneLabelPhotos, preloadSceneLabelThumbnails } from './scene-label-pin.js?v=media-20261130';
 
 const SLUG = new URLSearchParams(location.search).get('site');

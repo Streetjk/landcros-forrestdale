@@ -23,7 +23,7 @@ function fakeBrowser({webp=true,large=false,tooLargeAt4k=false,pixels=12_000_000
           smoothing:this.context.imageSmoothingQuality});
         const mime=type==='image/webp' && !webp?'image/png':type;
         const size=large || (tooLargeAt4k && this.width>3456)
-          ? 8_000_000 : this.width>800 ? 1_600_000 : 80_000;
+          ? 10_000_000 : this.width>800 ? 1_600_000 : 80_000;
         callback({type:mime,size});
       },
     };
@@ -45,7 +45,7 @@ test('client preserves over four times as many photo pixels with a distinct 800p
     assert.equal(output.fullBytes,1_600_000);
     assert.equal(output.thumbnailBytes,80_000);
     assert.deepEqual(mock.calls.slice(0,2).map(c=>[c.width,c.height,c.quality]),
-      [[4000,3000,0.94],[800,600,0.86]]);
+      [[4000,3000,0.98],[800,600,0.86]]);
     assert.ok(mock.calls.every(call=>call.smoothing==='high'));
     assert.ok(4000*3000/(1920*1440)>4);
     assert.equal(800*600/(400*300),4);
